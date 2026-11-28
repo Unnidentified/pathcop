@@ -20,4 +20,4 @@ Minimum requirements (for latest versions): <br>
 
 That's it! Happy frenetic-right-clicking-anything-and-copying-lotsofpaths.
 
-> wait, wut?
+> wait, whut?
