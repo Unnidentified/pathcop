@@ -5,6 +5,7 @@ pathcop.app/
 pathcop-arm.app/
 pathcop-intel.app/
 CopyPath.app/
+dist/
+__pycache__/
 *.dmg
 .DS_Store
-

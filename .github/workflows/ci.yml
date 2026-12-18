@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: |
+          bash -n build.sh
+          bash -n build-split.sh
+          bash -n release.sh
+      - name: Style check
+        run: python3 scripts/check-style.py
+      - name: Build split bundles
+        run: ./build-split.sh
+      - name: Verify signatures
+        run: |
+          codesign -v --deep --strict pathcop-arm.app
+          codesign -v --deep --strict pathcop-intel.app
