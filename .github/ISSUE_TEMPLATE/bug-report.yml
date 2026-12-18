@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as expected
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and chip
+      description: Example: macOS 15.4, Apple Silicon (arm64) or Intel (x86_64)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pathcop version
+      description: Release version you installed (for example 1.3)
+    validations:
+      required: true
+  - type: input
+    id: volume
+    attributes:
+      label: Location or volume type
+      description: Startup disk, Desktop, external drive, USB stick, SD card, DMG, or network share
+    validations:
+      required: false
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: Which menu item or setting was involved, what you expected, and what actually happened
+    validations:
+      required: true

@@ -1,0 +1,62 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a GitHub Release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Style check
+        run: python3 scripts/check-style.py
+      - name: Build and package DMGs
+        id: build
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Sources/App/Info.plist)
+          ./build-split.sh
+          package() {
+            app=$1
+            out=$2
+            stage=$(mktemp -d)
+            cp -R "$app" "$stage/pathcop.app"
+            ln -s /Applications "$stage/Applications"
+            rm -f "$out"
+            hdiutil create -volname "pathcop" -srcfolder "$stage" \
+              -fs HFS+ -format UDZO -ov -quiet "$out"
+            rm -rf "$stage"
+          }
+          package pathcop-arm.app "pathcop-${version}-arm64.dmg"
+          package pathcop-intel.app "pathcop-${version}-intel.dmg"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          ls -lh "pathcop-${version}-arm64.dmg" "pathcop-${version}-intel.dmg"
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pathcop-${{ steps.build.outputs.version }}
+          path: |
+            pathcop-${{ steps.build.outputs.version }}-arm64.dmg
+            pathcop-${{ steps.build.outputs.version }}-intel.dmg
+      - name: Publish release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.build.outputs.version }}"
+          notes_flag="--generate-notes"
+          if [ -f "CHANGELOG-${v}.md" ]; then
+            notes_flag="--notes-file CHANGELOG-${v}.md"
+          fi
+          gh release create "$v" \
+            "pathcop-${v}-arm64.dmg" \
+            "pathcop-${v}-intel.dmg" \
+            --title "$v" \
+            $notes_flag

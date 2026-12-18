@@ -211,7 +211,7 @@ class FinderSync: FIFinderSync {
         let urls = targetURLs()
         guard !urls.isEmpty else { return }
 
-        // The fucking path. Space separated for multi-select.
+        // Space separated for multi-select.
         // Paths with spaces get quoted so they still paste cleanly into a terminal.
         let paths = urls.map { quoteIfNeeded($0.path) }.joined(separator: " ")
         copyToClipboard(paths)
