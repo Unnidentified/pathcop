@@ -22,6 +22,8 @@ func testParseAdbDevices() {
     expect(devs.count == 3, "expected 3 devices, got \(devs.count)")
     expect(devs[0].serial == "3B15BK01ARM00000" && devs[0].isReady && devs[0].model == "CPH2747", "first device parse failed")
     expect(devs[0].displayName == "CPH2747 (3B15BK01ARM00000)", "displayName mismatch")
+    expect(devs[0].shortName == "CPH2747", "shortName mismatch")
+    expect(devs[2].shortName == "ABC123", "shortName fallback mismatch")
     expect(devs[1].state == "unauthorized" && !devs[1].isReady, "unauthorized parse failed")
     expect(devs[2].state == "offline" && !devs[2].isReady, "offline parse failed")
 }
