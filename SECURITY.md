@@ -20,7 +20,7 @@ Security-sensitive areas include:
 - Path quoting in Copy Path when pasting paths into a shell
 - File reading, symlink handling, and size limits in Copy Contents and Copy Tree
 - Entitlements in `Resources/ext.entitlements`
-- Shell quoting of remote Android paths and `adb` binary lookup in `Sources/App/AdbPull/`
+- Shell quoting of remote Android paths and `adb` binary lookup in `Sources/App/Modules/AdbPull/`
 - Destination path handling during pull and SHA-256 verification
 - Packaging and ad-hoc code signing in `build.sh`, `build-split.sh`, and `release.sh`
 

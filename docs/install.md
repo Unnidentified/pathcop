@@ -48,7 +48,7 @@ brew install --cask adbpull
 5. Go to **System Settings > General > Login Items & Extensions > Finder Extensions** and toggle **pathp** on.
 6. Relaunch Finder (or run `killall Finder`) if the menu does not appear immediately.
 
-Use the menu bar icon (`adbpull`, `pathcop`, `Quit both`) to open either window. Closing either window hides only that window and leaves the other tool and any active Android transfer running. Clicking **Quit both** (or pressing `Cmd+Q`) warns if a transfer is active and disables/stops the Finder extension until relaunch.
+Use the menu bar icon (`adbpull`, `pathcop`, `Theme`, `Quit both`) to open any window. Closing a window hides only that window and leaves the other tools and any active Android transfer running. Use **Quit pathcop** or **Quit adbpull** inside a window to stop only that module, or click **Quit both** (or press `Cmd+Q`) in the menu bar to terminate the entire app.
 
 ## Build from source
 
