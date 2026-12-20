@@ -55,12 +55,40 @@ func savePrefs(_ p: Prefs) {
     }
 }
 
+enum AppIconMode: String, CaseIterable {
+    case auto
+    case dark
+    case light
+
+    static let defaultsKey = "appIconMode"
+
+    var segmentIndex: Int {
+        switch self {
+        case .auto: return 0
+        case .dark: return 1
+        case .light: return 2
+        }
+    }
+
+    static func fromSegment(_ index: Int) -> AppIconMode {
+        switch index {
+        case 1: return .dark
+        case 2: return .light
+        default: return .auto
+        }
+    }
+}
+
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow?
     var statusItem: NSStatusItem?
     let adbpullController = AdbPullWindowController()
     private var isShuttingDown = false
     private let extID = "com.gefaass.pathp.ext"
+    private var appearanceObservation: NSKeyValueObservation?
+    private var cachedDarkIcon: NSImage?
+    private var cachedLightIcon: NSImage?
+    private var iconModeControl: NSSegmentedControl?
 
     private func runTool(_ path: String, _ args: [String], wait: Bool = false) {
         let task = Process()
@@ -91,6 +119,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         adbpullController.onWindowClosed = { [weak self] in
             self?.updateActivationPolicy()
         }
+
+        setupAppIconObservers()
+        applyAppIcon()
 
         runTool("/usr/bin/pluginkit", ["-e", "use", "-i", extID])
 
@@ -132,13 +163,90 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.mainMenu = mainMenu
     }
 
+    private var currentIconMode: AppIconMode {
+        let raw = UserDefaults.standard.string(forKey: AppIconMode.defaultsKey) ?? AppIconMode.auto.rawValue
+        return AppIconMode(rawValue: raw) ?? .auto
+    }
+
+    private func setupAppIconObservers() {
+        appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                self?.applyAppIcon()
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(systemThemeChanged),
+            name: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
+    }
+
+    @objc private func systemThemeChanged(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            self?.applyAppIcon()
+        }
+    }
+
+    private func isSystemDarkMode() -> Bool {
+        if let global = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain) {
+            if let style = global["AppleInterfaceStyle"] as? String {
+                return style.caseInsensitiveCompare("Dark") == .orderedSame
+            }
+            return false
+        }
+        return NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    private func loadBundledIcon(dark: Bool) -> NSImage? {
+        if dark {
+            if let cached = cachedDarkIcon { return cached }
+            let url = Bundle.main.url(forResource: "AppIconDark", withExtension: "icns")
+                ?? Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+            if let url = url, let img = NSImage(contentsOf: url) {
+                cachedDarkIcon = img
+                return img
+            }
+        } else {
+            if let cached = cachedLightIcon { return cached }
+            if let url = Bundle.main.url(forResource: "AppIconLight", withExtension: "icns"),
+               let img = NSImage(contentsOf: url) {
+                cachedLightIcon = img
+                return img
+            }
+        }
+        return nil
+    }
+
+    func applyAppIcon() {
+        let useDark: Bool
+        switch currentIconMode {
+        case .auto:
+            useDark = isSystemDarkMode()
+        case .dark:
+            useDark = true
+        case .light:
+            useDark = false
+        }
+        if let img = loadBundledIcon(dark: useDark) {
+            NSApp.applicationIconImage = img
+        }
+    }
+
+    @objc private func iconModeChanged(_ sender: NSSegmentedControl) {
+        let mode = AppIconMode.fromSegment(sender.selectedSegment)
+        UserDefaults.standard.set(mode.rawValue, forKey: AppIconMode.defaultsKey)
+        applyAppIcon()
+    }
+
     func buildPathcopWindow() {
         if window != nil {
+            iconModeControl?.selectedSegment = currentIconMode.segmentIndex
             window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 360),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 404),
                          styleMask: [.titled, .closable, .miniaturizable],
                          backing: .buffered, defer: false)
         w.title = "pathcop"
@@ -150,52 +258,64 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let title = NSTextField(labelWithString: "Finder menu items")
         title.font = .boldSystemFont(ofSize: 13)
-        title.frame = NSRect(x: 20, y: 310, width: 280, height: 20)
+        title.frame = NSRect(x: 20, y: 356, width: 280, height: 20)
         w.contentView?.addSubview(title)
 
         let cp = NSButton(checkboxWithTitle: "Copy Path", target: self, action: #selector(toggled(_:)))
-        cp.frame = NSRect(x: 20, y: 280, width: 280, height: 20)
+        cp.frame = NSRect(x: 20, y: 326, width: 280, height: 20)
         cp.state = prefs.copyPath ? .on : .off
         cp.identifier = NSUserInterfaceItemIdentifier("copyPath")
         w.contentView?.addSubview(cp)
 
         let ct = NSButton(checkboxWithTitle: "Copy Tree", target: self, action: #selector(toggled(_:)))
-        ct.frame = NSRect(x: 20, y: 258, width: 280, height: 20)
+        ct.frame = NSRect(x: 20, y: 304, width: 280, height: 20)
         ct.state = prefs.copyTree ? .on : .off
         ct.identifier = NSUserInterfaceItemIdentifier("copyTree")
         w.contentView?.addSubview(ct)
 
         let cc = NSButton(checkboxWithTitle: "Copy Contents", target: self, action: #selector(toggled(_:)))
-        cc.frame = NSRect(x: 20, y: 236, width: 280, height: 20)
+        cc.frame = NSRect(x: 20, y: 282, width: 280, height: 20)
         cc.state = prefs.copyContents ? .on : .off
         cc.identifier = NSUserInterfaceItemIdentifier("copyContents")
         w.contentView?.addSubview(cc)
 
         let cf = NSButton(checkboxWithTitle: "Copy Filename", target: self, action: #selector(toggled(_:)))
-        cf.frame = NSRect(x: 20, y: 214, width: 280, height: 20)
+        cf.frame = NSRect(x: 20, y: 260, width: 280, height: 20)
         cf.state = prefs.copyFilename ? .on : .off
         cf.identifier = NSUserInterfaceItemIdentifier("copyFilename")
         w.contentView?.addSubview(cf)
 
         let login = NSButton(checkboxWithTitle: "Start on login", target: self, action: #selector(toggledLogin(_:)))
-        login.frame = NSRect(x: 20, y: 170, width: 280, height: 20)
+        login.frame = NSRect(x: 20, y: 222, width: 280, height: 20)
         login.state = isLoginItem() ? .on : .off
         w.contentView?.addSubview(login)
 
         let ext = NSButton(checkboxWithTitle: "Filenames keep extension", target: self, action: #selector(toggled(_:)))
-        ext.frame = NSRect(x: 40, y: 148, width: 260, height: 20)
+        ext.frame = NSRect(x: 40, y: 200, width: 260, height: 20)
         ext.state = prefs.filenameKeepExtension ? .on : .off
         ext.identifier = NSUserInterfaceItemIdentifier("filenameKeepExtension")
         w.contentView?.addSubview(ext)
 
+        let iconLbl = NSTextField(labelWithString: "App icon")
+        iconLbl.font = .systemFont(ofSize: 12)
+        iconLbl.frame = NSRect(x: 20, y: 162, width: 66, height: 18)
+        w.contentView?.addSubview(iconLbl)
+
+        let iconSeg = NSSegmentedControl(labels: ["Auto", "Dark", "Light"], trackingMode: .selectOne, target: self, action: #selector(iconModeChanged(_:)))
+        iconSeg.controlSize = .small
+        iconSeg.frame = NSRect(x: 92, y: 159, width: 208, height: 24)
+        iconSeg.selectedSegment = currentIconMode.segmentIndex
+        w.contentView?.addSubview(iconSeg)
+        self.iconModeControl = iconSeg
+
         let hint = NSTextField(wrappingLabelWithString: "Right-click anywhere in Finder. Enable pathp first under System Settings > General > Login Items & Extensions > Finder Extensions.")
-        hint.frame = NSRect(x: 20, y: 55, width: 280, height: 80)
+        hint.frame = NSRect(x: 20, y: 58, width: 280, height: 86)
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
         w.contentView?.addSubview(hint)
 
         let quit = NSButton(title: "Quit both", target: self, action: #selector(quitApp))
-        quit.frame = NSRect(x: 20, y: 15, width: 120, height: 28)
+        quit.frame = NSRect(x: 20, y: 16, width: 120, height: 28)
         quit.bezelStyle = .rounded
         w.contentView?.addSubview(quit)
 
