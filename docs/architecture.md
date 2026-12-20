@@ -22,7 +22,8 @@
 | `Resources/MenuBarIcon*.png` | Icons | Native 1x/2x template menu bar glyph derived from the Bauhaus nested-square app icon |
 | `Resources/ext.entitlements` | Sandbox | App Sandbox + read-only user-selected files + `/` and `/Volumes/` exceptions |
 | `Tests/run-tests.swift` | Tests | Standalone offline Swift unit tests for `CoreLogic.swift` |
-| `scripts/render-cask.sh` | Packaging | Renders `Casks/pathp.rb` for `Unnidentified/homebrew-tap` from `sha256sums.txt` |
+| `Casks/pathp.rb`, `Casks/adbpull.rb`, `cask_renames.json` | Packaging | Embedded Homebrew tap casks and `pathcop` to `pathp` rename mapping |
+| `scripts/render-cask.sh` | Packaging | Renders or updates `Casks/pathp.rb` from `sha256sums.txt` |
 | `scripts/extract-changelog.py` | Release | Extracts the matching version section from `docs/changelog.md` |
 | `build.sh` | Build | Single host-arch local build targeting `macOS 11.0+` (`pathp.app`) |
 | `build-split.sh` | Build | Split `arm64` and `x86_64` builds targeting `macOS 11.0+` |

@@ -2,12 +2,12 @@
 
 ## Versioning
 
-The version string must match in four places before releasing (`release.sh` checks them and refuses to build on a mismatch):
+The version string must match in three checked places (plus `Casks/pathp.rb` hashes updated after packaging):
 
 1. `VERSION` in `release.sh`
 2. `CFBundleShortVersionString` (and bump `CFBundleVersion`) in `Sources/App/Info.plist`
 3. `CFBundleShortVersionString` (and bump `CFBundleVersion`) in `Sources/Ext/Info.plist`
-4. Direct download links in `README.md` (`releases/download/<version>/...`)
+4. `version` in `Casks/pathp.rb` (and update SHA-256 hashes after packaging)
 
 Also add a `## <version>` section at the top of [docs/changelog.md](changelog.md) with short plain release notes.
 
@@ -50,13 +50,19 @@ codesign -v --deep --strict pathp.app pathp-arm.app pathp-intel.app
 3. Tick `release` and run the workflow on `main`.
 4. It runs checks and tests, builds both DMGs and `sha256sums.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using the matching section in `docs/changelog.md` via `scripts/extract-changelog.py`.
 
-## Updating the Homebrew tap
+## Updating the embedded Homebrew cask
 
-After publishing the GitHub Release, update `Casks/pathp.rb` in `Unnidentified/homebrew-tap` with the exact SHA-256 hashes from `sha256sums.txt`:
+`release.sh` updates `Casks/pathp.rb` in this repository directly from `sha256sums.txt`:
 
 ```bash
-./scripts/render-cask.sh > ../homebrew-tap/Casks/pathp.rb
-brew style ../homebrew-tap/Casks/pathp.rb
+./scripts/render-cask.sh --write
+brew style Casks/pathp.rb
 ```
 
-Commit and push `Casks/pathp.rb` in `Unnidentified/homebrew-tap`, then run `brew audit --cask Unnidentified/tap/pathp` to verify download URLs and checksums against the live release.
+Commit and push `Casks/pathp.rb` on a branch/PR after publishing the GitHub Release, then verify against the live release:
+
+```bash
+brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git
+brew update
+brew audit --cask Unnidentified/pathp/pathp
+```
