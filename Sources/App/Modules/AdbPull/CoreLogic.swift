@@ -295,6 +295,33 @@ enum CoreLogic {
         return "\(cleanDest)/\(folderName)"
     }
 
+    static func validatePullPaths(origin: String, destination: String) -> String? {
+        let trimmedOrigin = origin.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedDest = destination.trimmingCharacters(in: .whitespacesAndNewlines)
+        let macPrefixes = ["/Users/", "/Volumes/", "/Applications/", "/Library/", "/System/", "/private/"]
+        let androidPrefixes = ["/storage/", "/sdcard/", "/mnt/media_rw/"]
+
+        if !trimmedOrigin.isEmpty {
+            if macPrefixes.contains(where: { trimmedOrigin == String($0.dropLast()) || trimmedOrigin.hasPrefix($0) }) {
+                return "adbpull is pull-only: Origin must be an Android path (such as /storage/emulated/0/...), not a Mac path."
+            }
+            if !trimmedOrigin.hasPrefix("/") {
+                return "Origin must be an absolute Android path starting with / (such as /storage/emulated/0/...)."
+            }
+        }
+
+        if !trimmedDest.isEmpty {
+            if androidPrefixes.contains(where: { trimmedDest == String($0.dropLast()) || trimmedDest.hasPrefix($0) }) {
+                return "adbpull is pull-only: Destination must be a Mac or external drive folder, not an Android path."
+            }
+            if !trimmedDest.hasPrefix("/") {
+                return "Destination must be an absolute Mac or drive folder path starting with /."
+            }
+        }
+
+        return nil
+    }
+
     static func planPullTasks(files: [RemoteFile], directories: [String], skipNomedia: Bool) -> PullPlan {
         var dirChildrenDirs: [String: Set<String>] = ["" : []]
         var dirChildrenFiles: [String: Set<String>] = ["" : []]

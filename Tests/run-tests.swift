@@ -195,6 +195,19 @@ func testEffectiveDestinationAndStructure() {
     expect(report.isClean && report.matched == 2, "verification paths mismatch for maintained structure")
 }
 
+func testValidatePullPaths() {
+    expect(CoreLogic.validatePullPaths(origin: "/storage/emulated/0/Music", destination: "/Users/gefaass/Desktop") == nil, "valid pull paths failed")
+    expect(CoreLogic.validatePullPaths(origin: "/storage/emulated/0/Music", destination: "/Volumes/Drive") == nil, "valid volume dest failed")
+    let macOrig = CoreLogic.validatePullPaths(origin: "/Users/gefaass/Desktop/newones", destination: "/storage/emulated/0/Music")
+    expect(macOrig?.contains("pull-only") == true, "expected pull-only error for Mac origin")
+    let androidDest = CoreLogic.validatePullPaths(origin: "/storage/emulated/0/DCIM", destination: "/sdcard/Backup")
+    expect(androidDest?.contains("pull-only") == true, "expected pull-only error for Android destination")
+    let relOrig = CoreLogic.validatePullPaths(origin: "Music/newones", destination: "/Users/gefaass/Desktop")
+    expect(relOrig != nil, "expected error for relative origin")
+    let relDest = CoreLogic.validatePullPaths(origin: "/storage/emulated/0/Music", destination: "Desktop")
+    expect(relDest != nil, "expected error for relative destination")
+}
+
 @main
 enum TestRunner {
     static func main() {
@@ -202,6 +215,7 @@ enum TestRunner {
         testNtfsScanner()
         testPullPlannerNoNestingAndSkipNomedia()
         testEffectiveDestinationAndStructure()
+        testValidatePullPaths()
         testSha256ManifestAndNfcComparison()
         testShellQuoteAndFormatting()
         testParseRemoteEntriesAndPathKind()
