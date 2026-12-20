@@ -15,8 +15,16 @@ Minimum requirements: macOS 11.0+ on Apple Silicon (`arm64`) or Intel (`x86_64`)
 ### Install with Homebrew
 
 ```bash
-brew tap Unnidentified/tap
-brew install --cask pathp
+brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git
+brew install --cask Unnidentified/pathp/pathp
+```
+
+If you previously tapped `Unnidentified/tap`, migrate with:
+
+```bash
+brew untap Unnidentified/tap
+brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git
+brew install --cask Unnidentified/pathp/pathp
 ```
 
 If you use the bundled `adbpull` window and do not have `adb` installed yet:

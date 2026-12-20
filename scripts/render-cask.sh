@@ -1,9 +1,16 @@
 #!/bin/bash
-# Render Casks/pathp.rb for Unnidentified/homebrew-tap from sha256sums.txt
+# Render Casks/pathp.rb in this repository from sha256sums.txt
 # or explicit arguments:
 #   ./scripts/render-cask.sh [version] [arm64-sha256] [intel-sha256]
+#   ./scripts/render-cask.sh --write [version] [arm64-sha256] [intel-sha256]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+WRITE=0
+if [ "${1:-}" = "--write" ]; then
+  WRITE=1
+  shift
+fi
 
 VERSION="${1:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Sources/App/Info.plist)}"
 ARM_SHA="${2:-}"
@@ -23,6 +30,7 @@ if [ -z "${ARM_SHA}" ] || [ -z "${INTEL_SHA}" ]; then
   exit 1
 fi
 
+render() {
 cat <<EOF
 cask "pathp" do
   version "${VERSION}"
@@ -65,3 +73,12 @@ cask "pathp" do
   EOS
 end
 EOF
+}
+
+if [ "${WRITE}" -eq 1 ]; then
+  mkdir -p Casks
+  render > Casks/pathp.rb
+  echo "Updated Casks/pathp.rb (${VERSION})"
+else
+  render
+fi

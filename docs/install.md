@@ -8,9 +8,21 @@
 
 ## Install with Homebrew
 
+The Homebrew casks live directly in this repository (`Casks/pathp.rb` and `Casks/adbpull.rb`).
+
 ```bash
-brew tap Unnidentified/tap
-brew install --cask pathp
+brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git
+brew install --cask Unnidentified/pathp/pathp
+```
+
+### Migrating from `Unnidentified/tap`
+
+The separate `Unnidentified/homebrew-tap` repository has been retired. If you tapped it previously:
+
+```bash
+brew untap Unnidentified/tap
+brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git
+brew install --cask Unnidentified/pathp/pathp
 ```
 
 Install `adb` if you plan to use `adbpull` and do not already have Android Platform Tools:
@@ -27,10 +39,10 @@ xattr -cr /Applications/pathp.app
 
 Open `pathp`, then enable the Finder right-click menu under **System Settings > General > Login Items & Extensions > Finder Extensions > pathp**.
 
-If you only want standalone `adbpull` without the Finder extension, it is also available from the same tap:
+If you only want standalone `adbpull` without the Finder extension, it is also available from this same repository tap:
 
 ```bash
-brew install --cask adbpull
+brew install --cask Unnidentified/pathp/adbpull
 ```
 
 ## Install from DMG

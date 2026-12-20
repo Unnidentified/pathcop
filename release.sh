@@ -12,7 +12,7 @@ VERSION="2.2"
 PUBLISH=0
 [ "${1:-}" = "--publish" ] && PUBLISH=1
 
-# The version lives in four places; refuse to build until they agree.
+# The version lives in three places; refuse to build until they agree.
 echo "==> version check"
 for f in Sources/App/Info.plist Sources/Ext/Info.plist; do
   got=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$f")
@@ -21,8 +21,8 @@ for f in Sources/App/Info.plist Sources/Ext/Info.plist; do
     exit 1
   fi
 done
-if ! grep -q "releases/download/${VERSION}/" README.md; then
-  echo "    README.md does not link to ${VERSION}" >&2
+if ! grep -q "version \"${VERSION}\"" Casks/pathp.rb; then
+  echo "    Casks/pathp.rb does not match version ${VERSION}" >&2
   exit 1
 fi
 echo "    ok, $VERSION"
@@ -79,8 +79,9 @@ echo "==> checksums (${CHECKSUMS})"
 shasum -a 256 "${ARM_DMG}" "${INTEL_DMG}" > "${CHECKSUMS}"
 cat "${CHECKSUMS}"
 
-echo "==> homebrew cask preview (Unnidentified/homebrew-tap Casks/pathp.rb)"
-./scripts/render-cask.sh "${VERSION}"
+echo "==> homebrew cask (Casks/pathp.rb)"
+./scripts/render-cask.sh --write "${VERSION}"
+cat Casks/pathp.rb
 
 echo "==> done"
 ls -lh "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}"
