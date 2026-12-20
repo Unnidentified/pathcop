@@ -21,6 +21,8 @@ build_one() {
   # so copy sources unpatched.
   cp Sources/Ext/FinderSync.swift "build-${ARCH}/src/"
   cp Sources/App/main.swift "build-${ARCH}/src/main.swift"
+  mkdir -p "build-${ARCH}/src/AdbPull"
+  cp Sources/App/AdbPull/*.swift "build-${ARCH}/src/AdbPull/"
 
   swiftc -target "$TARGET" -sdk "$SDK" -O -parse-as-library -module-name pathcopExtension \
     -emit-object -o "build-${ARCH}/FinderSync.o" \
@@ -37,7 +39,8 @@ build_one() {
   swiftc -target "$TARGET" -sdk "$SDK" -O -module-name pathcop \
     -o "build-${ARCH}/pathcop" \
     "build-${ARCH}/src/main.swift" \
-    -framework Cocoa -framework ServiceManagement
+    "build-${ARCH}/src/AdbPull/"*.swift \
+    -framework Cocoa -framework ServiceManagement -framework UniformTypeIdentifiers
 
   mkdir -p "${OUT}/Contents/MacOS"
   mkdir -p "${OUT}/Contents/PlugIns/pathcop.appex/Contents/MacOS"

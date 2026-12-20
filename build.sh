@@ -28,7 +28,8 @@ echo "==> host app"
 swiftc -target "$TARGET" -sdk "$SDK" -O -module-name pathcop \
   -o build/pathcop \
   Sources/App/main.swift \
-  -framework Cocoa -framework ServiceManagement
+  Sources/App/AdbPull/*.swift \
+  -framework Cocoa -framework ServiceManagement -framework UniformTypeIdentifiers
 
 echo "==> bundle"
 mkdir -p pathcop.app/Contents/PlugIns/pathcop.appex/Contents/MacOS
