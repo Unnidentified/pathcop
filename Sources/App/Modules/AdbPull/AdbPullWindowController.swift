@@ -531,9 +531,14 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
     }
 }
 
-// Reusable window controller for the adbpull Android transfer tool.
+// Isolated adbpull module: owns the Android transfer window, Finder-style
+// browser sheet, UserDefaults migration, and per-module quit/cancel lifecycle.
 // Closing the window hides it without cancelling an active transfer.
-final class AdbPullWindowController: NSObject, NSWindowDelegate {
+final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
+    let moduleId = "adbpull"
+    let menuTitle = "adbpull"
+    var onWindowStateChanged: (() -> Void)?
+
     private(set) var window: NSWindow?
     private var activeBrowser: RemoteBrowserSheet?
 
@@ -555,6 +560,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate {
 
     private var transferButton: NSButton!
     private var cancelButton: NSButton!
+    private var quitButton: NSButton!
 
     private var adbPath: String?
     private var devices: [AdbDevice] = []
@@ -562,14 +568,33 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate {
     private var isRunning = false
     private let tracker = ProcessTracker()
 
-    var onWindowClosed: (() -> Void)?
+    private let idleHintText = "Pulls folder contents without nesting, or a single file directly into destination. Source files on the phone are never modified or deleted."
 
     var isWindowVisible: Bool {
         window?.isVisible == true
     }
 
-    var isTransferRunning: Bool {
+    var hasActiveWork: Bool {
         isRunning
+    }
+
+    var activeWorkQuitWarning: String? {
+        "Quitting now will cancel the active Android transfer and stop pathp. Source files on the phone remain untouched."
+    }
+
+    func start() {
+        migrateLegacyUserDefaultsIfNeeded()
+    }
+
+    private func migrateLegacyUserDefaultsIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: AdbPullPrefKey.origin) == nil,
+              let old = defaults.persistentDomain(forName: "com.gefaass.pathcop") else {
+            return
+        }
+        for (key, value) in old where key.hasPrefix("adbpull.") {
+            defaults.set(value, forKey: key)
+        }
     }
 
     func showWindow() {
@@ -586,15 +611,19 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate {
         refreshDevices()
     }
 
-    func cancelActiveTransfer() {
+    func cancelActiveWork() {
         if isRunning {
             tracker.cancelAll()
         }
     }
 
+    func stopForAppTermination(isSystemShutdown: Bool) {
+        cancelActiveWork()
+    }
+
     func windowWillClose(_ notification: Notification) {
         window?.orderOut(nil)
-        onWindowClosed?()
+        onWindowStateChanged?()
     }
 
     private func buildWindow() {
@@ -720,7 +749,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate {
         cv.addSubview(bar)
         self.progressBar = bar
 
-        let status = NSTextField(wrappingLabelWithString: "Pulls folder contents without nesting, or a single file directly into destination. Source files on the phone are never modified or deleted.")
+        let status = NSTextField(wrappingLabelWithString: idleHintText)
         status.frame = NSRect(x: 20, y: 56, width: 300, height: 74)
         status.font = .systemFont(ofSize: 11)
         status.textColor = .secondaryLabelColor
@@ -728,23 +757,54 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate {
         self.statusLabel = status
 
         let transfer = NSButton(title: "Transfer", target: self, action: #selector(startTransfer))
-        transfer.frame = NSRect(x: 20, y: 16, width: 104, height: 28)
+        transfer.frame = NSRect(x: 20, y: 16, width: 88, height: 28)
         transfer.bezelStyle = .rounded
         transfer.keyEquivalent = "\r"
         cv.addSubview(transfer)
         self.transferButton = transfer
 
         let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelTransfer))
-        cancel.frame = NSRect(x: 132, y: 16, width: 84, height: 28)
+        cancel.frame = NSRect(x: 114, y: 16, width: 72, height: 28)
         cancel.bezelStyle = .rounded
         cancel.isEnabled = false
         cv.addSubview(cancel)
         self.cancelButton = cancel
 
+        let quit = NSButton(title: "Quit adbpull", target: self, action: #selector(quitAdbPullOnly))
+        quit.frame = NSRect(x: 214, y: 16, width: 106, height: 28)
+        quit.bezelStyle = .rounded
+        cv.addSubview(quit)
+        self.quitButton = quit
+
         self.window = w
         w.makeKeyAndOrderFront(nil)
         w.makeFirstResponder(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func quitAdbPullOnly() {
+        if isRunning {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Transfer in progress"
+            alert.informativeText = "Quitting adbpull will cancel the active Android transfer. Source files on the phone remain untouched."
+            alert.addButton(withTitle: "Cancel transfer and quit")
+            alert.addButton(withTitle: "Keep running")
+            alert.window.appearance = NSAppearance(named: .darkAqua)
+            if alert.runModal() != .alertFirstButtonReturn {
+                return
+            }
+            tracker.cancelAll()
+        }
+        isRunning = false
+        progressBar.stopAnimation(nil)
+        progressBar.isHidden = true
+        setStatus(idleHintText, isError: false)
+        devices = []
+        selectedSerial = nil
+        updateControls()
+        window?.orderOut(nil)
+        onWindowStateChanged?()
     }
 
     @objc private func saveOptions() {

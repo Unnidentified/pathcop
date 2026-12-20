@@ -18,8 +18,14 @@ build_one() {
 
   cp Sources/Ext/FinderSync.swift "build-${ARCH}/src/"
   cp Sources/App/main.swift "build-${ARCH}/src/main.swift"
-  mkdir -p "build-${ARCH}/src/AdbPull"
-  cp Sources/App/AdbPull/*.swift "build-${ARCH}/src/AdbPull/"
+  mkdir -p "build-${ARCH}/src/Core" \
+    "build-${ARCH}/src/Modules/Pathcop" \
+    "build-${ARCH}/src/Modules/AdbPull" \
+    "build-${ARCH}/src/Modules/Theme"
+  cp Sources/App/Core/*.swift "build-${ARCH}/src/Core/"
+  cp Sources/App/Modules/Pathcop/*.swift "build-${ARCH}/src/Modules/Pathcop/"
+  cp Sources/App/Modules/AdbPull/*.swift "build-${ARCH}/src/Modules/AdbPull/"
+  cp Sources/App/Modules/Theme/*.swift "build-${ARCH}/src/Modules/Theme/"
 
   swiftc -target "$TARGET" -sdk "$SDK" -O -parse-as-library -module-name pathpExtension \
     -emit-object -o "build-${ARCH}/FinderSync.o" \
@@ -36,7 +42,10 @@ build_one() {
   swiftc -target "$TARGET" -sdk "$SDK" -O -module-name pathp \
     -o "build-${ARCH}/pathp" \
     "build-${ARCH}/src/main.swift" \
-    "build-${ARCH}/src/AdbPull/"*.swift \
+    "build-${ARCH}/src/Core/"*.swift \
+    "build-${ARCH}/src/Modules/Pathcop/"*.swift \
+    "build-${ARCH}/src/Modules/AdbPull/"*.swift \
+    "build-${ARCH}/src/Modules/Theme/"*.swift \
     -framework Cocoa -framework ServiceManagement -framework UniformTypeIdentifiers
 
   mkdir -p "${OUT}/Contents/MacOS"
