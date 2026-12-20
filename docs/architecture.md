@@ -18,7 +18,8 @@
 | `Sources/App/Modules/Config/ConfigModule.swift` | `com.gefaass.pathp` | Standalone `Config` window (`App icon`: `Auto` / `Dark` / `Light`, `Start on login`), macOS theme observers, and `NSDockTile.contentView` rendering |
 | `Sources/Ext/FinderSync.swift` | `com.gefaass.pathp.ext` | Sandboxed `FIFinderSync` extension implementing the 4 context menu actions |
 | `Sources/Ext/main.m` | `pathext` | Calls `NSExtensionMain(argc, argv)` |
-| `Resources/AppIcon*.icns` & `Resources/Assets.car` | Icons | Dark default (`AppIcon.icns`, `AppIconDark.icns`), Light (`AppIconLight.icns`), and compiled Light+Dark asset catalog (`Assets.car`) |
+| `Resources/AppIcon*.icns` & `Resources/Assets.car` | Icons | Dark default (`AppIcon.icns`, `AppIconDark.icns`), Light (`AppIconLight.icns`), and full-bleed Light/Dark/Tintable asset catalog (`Assets.car`) |
+| `Resources/MenuBarIcon*.png` | Icons | Native 1x/2x template menu bar glyph derived from the Bauhaus nested-square app icon |
 | `Resources/ext.entitlements` | Sandbox | App Sandbox + read-only user-selected files + `/` and `/Volumes/` exceptions |
 | `Tests/run-tests.swift` | Tests | Standalone offline Swift unit tests for `CoreLogic.swift` |
 | `scripts/render-cask.sh` | Packaging | Renders `Casks/pathp.rb` for `Unnidentified/homebrew-tap` from `sha256sums.txt` |
@@ -29,7 +30,7 @@
 
 ## Process and window lifecycle
 
-One host app process coordinates three isolated modules (`AdbPull`, `Pathcop`, `Config`) through `AppCoordinator` without modules referencing each other directly. The menu bar item (`doc.on.doc` SF Symbol) exposes `adbpull`, `pathcop`, separator, `Config`, and `Quit both`:
+One host app process coordinates three isolated modules (`AdbPull`, `Pathcop`, `Config`) through `AppCoordinator` without modules referencing each other directly. The menu bar item (custom Bauhaus template glyph `MenuBarIcon*.png`) exposes `adbpull`, `pathcop`, separator, `Config`, and `Quit both`:
 
 - Opening any module window switches activation policy to `.regular` and focuses only that window without disturbing the others.
 - Closing any window hides only that window. An active `adb` transfer continues running in the background if the `adbpull` window is closed, and reopening `adbpull` restores live progress.

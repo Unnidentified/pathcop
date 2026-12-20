@@ -55,10 +55,34 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
         return prop.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
+    private func loadMenuBarIcon() -> NSImage? {
+        let img = NSImage(size: NSSize(width: 18, height: 18))
+        var loaded = false
+        for name in ["MenuBarIcon", "MenuBarIcon@2x"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+               let data = try? Data(contentsOf: url),
+               let rep = NSBitmapImageRep(data: data) {
+                rep.size = NSSize(width: 18, height: 18)
+                img.addRepresentation(rep)
+                loaded = true
+            }
+        }
+        guard loaded else {
+            let fallback = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "pathp")
+            fallback?.isTemplate = true
+            return fallback
+        }
+        img.isTemplate = true
+        img.accessibilityDescription = "pathp"
+        return img
+    }
+
     private func buildStatusBarMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = statusItem?.button {
-            btn.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "pathp")
+            btn.image = loadMenuBarIcon()
+            btn.image?.isTemplate = true
+            btn.setAccessibilityLabel("pathp")
         }
 
         let menu = NSMenu()
