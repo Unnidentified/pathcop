@@ -30,8 +30,8 @@ Every procedural icon in the final family shares a five-color matte hardware pal
 
 `pathp.app` bundles `AppIcon.icns` (dark default), `AppIconDark.icns`, `AppIconLight.icns`, and a compiled Light+Dark asset catalog (`Resources/Assets.car`) in `Contents/Resources/`.
 
-- Default mode is **Auto**: `Sources/App/Modules/Theme/ThemeModule.swift` observes `AppleInterfaceThemeChangedNotification`, `AppleIconAppearanceThemeChangedNotification`, and `NSApp.effectiveAppearance` KVO, updating both `NSApp.applicationIconImage` and `NSApp.dockTile.contentView` so macOS Dock dark-icon mode preserves the exact `#3D5462` Slate icon without auto-darkening it to black.
-- The **App icon** segmented control (`Auto`, `Dark`, `Light`) lives in its own standalone **Theme** window (opened from the menu bar right above **Quit both**) and persists in `UserDefaults` (`appIconMode`).
+- Default mode is **Auto**: `Sources/App/Modules/Config/ConfigModule.swift` observes `AppleInterfaceThemeChangedNotification`, `AppleIconAppearanceThemeChangedNotification`, and `NSApp.effectiveAppearance` KVO, updating both `NSApp.applicationIconImage` and `NSApp.dockTile.contentView` so macOS Dock dark-icon mode preserves the exact `#3D5462` Slate icon without auto-darkening it to black.
+- The **App icon** segmented control (`Auto`, `Dark`, `Light`) lives in the standalone **Config** window (opened from the menu bar right above **Quit both**, alongside **Start on login**) and persists in `UserDefaults` (`appIconMode`).
 
 ## Archive of all exploration rounds
 

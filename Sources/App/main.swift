@@ -9,7 +9,7 @@ let coordinator = AppCoordinator(
         PathcopModule()
     ],
     utilityModules: [
-        ThemeModule()
+        ConfigModule()
     ],
     defaultLaunchModuleId: "pathcop"
 )

@@ -30,7 +30,7 @@ swiftc -target "$TARGET" -sdk "$SDK" -O -module-name pathp \
   Sources/App/Core/*.swift \
   Sources/App/Modules/Pathcop/*.swift \
   Sources/App/Modules/AdbPull/*.swift \
-  Sources/App/Modules/Theme/*.swift \
+  Sources/App/Modules/Config/*.swift \
   -framework Cocoa -framework ServiceManagement -framework UniformTypeIdentifiers
 
 echo "==> bundle"

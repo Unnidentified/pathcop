@@ -21,11 +21,11 @@ build_one() {
   mkdir -p "build-${ARCH}/src/Core" \
     "build-${ARCH}/src/Modules/Pathcop" \
     "build-${ARCH}/src/Modules/AdbPull" \
-    "build-${ARCH}/src/Modules/Theme"
+    "build-${ARCH}/src/Modules/Config"
   cp Sources/App/Core/*.swift "build-${ARCH}/src/Core/"
   cp Sources/App/Modules/Pathcop/*.swift "build-${ARCH}/src/Modules/Pathcop/"
   cp Sources/App/Modules/AdbPull/*.swift "build-${ARCH}/src/Modules/AdbPull/"
-  cp Sources/App/Modules/Theme/*.swift "build-${ARCH}/src/Modules/Theme/"
+  cp Sources/App/Modules/Config/*.swift "build-${ARCH}/src/Modules/Config/"
 
   swiftc -target "$TARGET" -sdk "$SDK" -O -parse-as-library -module-name pathpExtension \
     -emit-object -o "build-${ARCH}/FinderSync.o" \
@@ -45,7 +45,7 @@ build_one() {
     "build-${ARCH}/src/Core/"*.swift \
     "build-${ARCH}/src/Modules/Pathcop/"*.swift \
     "build-${ARCH}/src/Modules/AdbPull/"*.swift \
-    "build-${ARCH}/src/Modules/Theme/"*.swift \
+    "build-${ARCH}/src/Modules/Config/"*.swift \
     -framework Cocoa -framework ServiceManagement -framework UniformTypeIdentifiers
 
   mkdir -p "${OUT}/Contents/MacOS"

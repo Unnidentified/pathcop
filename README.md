@@ -8,7 +8,7 @@
 - **pathcop**: adds four Finder right-click actions (Copy Path, Copy Tree, Copy Contents, Copy Filename) across your startup disk, Desktop, and external drives (`/Volumes/`).
 - **adbpull**: pulls folders or files from a connected Android device over `adb` with a finder-style expandable list file explorer, and optional SHA-256 verification (parallel on Android, sequential single-stream on destination).
 
-Both tools open from the menu bar's dropdown (`adbpull`, `pathcop`, `Theme`, `Quit both`). Each window includes its own quit button (`Quit pathcop` / `Quit adbpull`) to stop only that module. The app icon switches automatically between Dark and Light mode, and it includes a standalone `Auto` / `Dark` / `Light` toggle in the `Theme` window.
+Both tools open from the menu bar's dropdown (`adbpull`, `pathcop`, `Config`, `Quit both`). Each window includes its own quit button (`Quit pathcop` / `Quit adbpull`) to stop only that module. The app icon switches automatically between Dark and Light mode, and the standalone `Config` window includes the `Auto` / `Dark` / `Light` toggle and `Start on login` option.
 
 Minimum requirements: macOS 11.0+ on Apple Silicon (`arm64`) or Intel (`x86_64`).
 

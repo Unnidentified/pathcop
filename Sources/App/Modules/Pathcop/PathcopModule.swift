@@ -1,8 +1,7 @@
 import Cocoa
-import ServiceManagement
 
 // Isolated pathcop module: owns FinderSync extension lifecycle, prefs.json
-// sharing/migration, login item, and the pathcop settings window.
+// sharing/migration, and the pathcop settings window.
 final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
     let moduleId = "pathcop"
     let menuTitle = "pathcop"
@@ -113,7 +112,7 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
 
     private func buildWindow() {
         let w = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 360),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 324),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -127,43 +126,38 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
 
         let title = NSTextField(labelWithString: "Finder menu items")
         title.font = .boldSystemFont(ofSize: 13)
-        title.frame = NSRect(x: 20, y: 314, width: 280, height: 20)
+        title.frame = NSRect(x: 20, y: 278, width: 280, height: 20)
         w.contentView?.addSubview(title)
 
         let cp = NSButton(checkboxWithTitle: "Copy Path", target: self, action: #selector(toggled(_:)))
-        cp.frame = NSRect(x: 20, y: 284, width: 280, height: 20)
+        cp.frame = NSRect(x: 20, y: 248, width: 280, height: 20)
         cp.state = prefs.copyPath ? .on : .off
         cp.identifier = NSUserInterfaceItemIdentifier("copyPath")
         w.contentView?.addSubview(cp)
 
         let ct = NSButton(checkboxWithTitle: "Copy Tree", target: self, action: #selector(toggled(_:)))
-        ct.frame = NSRect(x: 20, y: 262, width: 280, height: 20)
+        ct.frame = NSRect(x: 20, y: 226, width: 280, height: 20)
         ct.state = prefs.copyTree ? .on : .off
         ct.identifier = NSUserInterfaceItemIdentifier("copyTree")
         w.contentView?.addSubview(ct)
 
         let cc = NSButton(checkboxWithTitle: "Copy Contents", target: self, action: #selector(toggled(_:)))
-        cc.frame = NSRect(x: 20, y: 240, width: 280, height: 20)
+        cc.frame = NSRect(x: 20, y: 204, width: 280, height: 20)
         cc.state = prefs.copyContents ? .on : .off
         cc.identifier = NSUserInterfaceItemIdentifier("copyContents")
         w.contentView?.addSubview(cc)
 
         let cf = NSButton(checkboxWithTitle: "Copy Filename", target: self, action: #selector(toggled(_:)))
-        cf.frame = NSRect(x: 20, y: 218, width: 280, height: 20)
+        cf.frame = NSRect(x: 20, y: 182, width: 280, height: 20)
         cf.state = prefs.copyFilename ? .on : .off
         cf.identifier = NSUserInterfaceItemIdentifier("copyFilename")
         w.contentView?.addSubview(cf)
 
         let ext = NSButton(checkboxWithTitle: "Filenames keep extension", target: self, action: #selector(toggled(_:)))
-        ext.frame = NSRect(x: 40, y: 196, width: 260, height: 20)
+        ext.frame = NSRect(x: 40, y: 160, width: 260, height: 20)
         ext.state = prefs.filenameKeepExtension ? .on : .off
         ext.identifier = NSUserInterfaceItemIdentifier("filenameKeepExtension")
         w.contentView?.addSubview(ext)
-
-        let login = NSButton(checkboxWithTitle: "Start on login", target: self, action: #selector(toggledLogin(_:)))
-        login.frame = NSRect(x: 20, y: 160, width: 280, height: 20)
-        login.state = isLoginItem() ? .on : .off
-        w.contentView?.addSubview(login)
 
         let hint = NSTextField(wrappingLabelWithString: "Right-click anywhere in Finder. Enable pathp first under System Settings > General > Login Items & Extensions > Finder Extensions.")
         hint.frame = NSRect(x: 20, y: 60, width: 280, height: 82)
@@ -185,84 +179,6 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
         disableAndStopExtension(wait: false)
         window?.orderOut(nil)
         onWindowStateChanged?()
-    }
-
-    private func isLoginItem() -> Bool {
-        if #available(macOS 13.0, *) {
-            return modernLoginEnabled()
-        } else {
-            return legacyLoginItemEnabled()
-        }
-    }
-
-    private func setLoginItem(_ enabled: Bool) {
-        if #available(macOS 13.0, *) {
-            modernSetLogin(enabled: enabled)
-        } else {
-            setLegacyLoginItem(enabled)
-        }
-    }
-
-    @available(macOS 13.0, *)
-    private func modernLoginEnabled() -> Bool {
-        SMAppService.mainApp.status == .enabled
-    }
-
-    @available(macOS 13.0, *)
-    private func modernSetLogin(enabled: Bool) {
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            NSSound.beep()
-        }
-    }
-
-    // macOS 11/12 fallback: LSSharedFileList login items.
-    private func loginItemsList() -> LSSharedFileList? {
-        LSSharedFileListCreate(nil, kLSSharedFileListSessionLoginItems.takeRetainedValue(), nil)?.takeRetainedValue()
-    }
-
-    private func legacyLoginItemEnabled() -> Bool {
-        guard let list = loginItemsList() else { return false }
-        let items = LSSharedFileListCopySnapshot(list, nil)?.takeRetainedValue() as? [LSSharedFileListItem] ?? []
-        let appURL = Bundle.main.bundleURL as URL
-        for item in items {
-            var resolved: Unmanaged<CFURL>?
-            if LSSharedFileListItemResolve(item, 0, &resolved, nil) == noErr,
-               let url = resolved?.takeRetainedValue() as URL?,
-               url == appURL {
-                return true
-            }
-        }
-        return false
-    }
-
-    private func setLegacyLoginItem(_ enabled: Bool) {
-        guard let list = loginItemsList() else { NSSound.beep(); return }
-        let appURL = Bundle.main.bundleURL as CFURL
-        if enabled {
-            LSSharedFileListInsertItemURL(list, kLSSharedFileListItemBeforeFirst.takeRetainedValue(), nil, nil, appURL, nil, nil)
-        } else {
-            let items = LSSharedFileListCopySnapshot(list, nil)?.takeRetainedValue() as? [LSSharedFileListItem] ?? []
-            let target = Bundle.main.bundleURL
-            for item in items {
-                var resolved: Unmanaged<CFURL>?
-                if LSSharedFileListItemResolve(item, 0, &resolved, nil) == noErr,
-                   let url = resolved?.takeRetainedValue() as URL?,
-                   url == target {
-                    LSSharedFileListItemRemove(list, item)
-                }
-            }
-        }
-    }
-
-    @objc private func toggledLogin(_ sender: NSButton) {
-        setLoginItem(sender.state == .on)
-        sender.state = isLoginItem() ? .on : .off
     }
 
     @objc private func toggled(_ sender: NSButton) {
