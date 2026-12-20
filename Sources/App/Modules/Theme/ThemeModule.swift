@@ -36,6 +36,7 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
     private var appearanceObservation: NSKeyValueObservation?
     private var cachedDarkIcon: NSImage?
     private var cachedLightIcon: NSImage?
+    private var dockImageView: NSImageView?
 
     var isWindowVisible: Bool {
         window?.isVisible == true
@@ -109,10 +110,17 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
                 self?.applyAppIcon()
             }
         }
-        DistributedNotificationCenter.default().addObserver(
+        let distCenter = DistributedNotificationCenter.default()
+        distCenter.addObserver(
             self,
             selector: #selector(systemThemeChanged),
             name: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
+        distCenter.addObserver(
+            self,
+            selector: #selector(systemThemeChanged),
+            name: Notification.Name("AppleIconAppearanceThemeChangedNotification"),
             object: nil
         )
     }
@@ -125,6 +133,10 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
 
     private func isSystemDarkMode() -> Bool {
         if let global = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain) {
+            if let iconTheme = global["AppleIconAppearanceTheme"] as? String,
+               iconTheme.localizedCaseInsensitiveContains("Dark") {
+                return true
+            }
             if let style = global["AppleInterfaceStyle"] as? String {
                 return style.caseInsensitiveCompare("Dark") == .orderedSame
             }
@@ -163,9 +175,26 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
         case .light:
             useDark = false
         }
-        if let img = loadBundledIcon(dark: useDark) {
-            NSApp.applicationIconImage = img
+        guard let img = loadBundledIcon(dark: useDark) else { return }
+        NSApp.applicationIconImage = img
+
+        // Render directly into NSDockTile.contentView so macOS Dock force-dark-icons
+        // does not re-shade our slate #3D5462 dark icon (or override an explicit Light
+        // selection) into a near-black background.
+        let tile = NSApp.dockTile
+        let view: NSImageView
+        if let existing = dockImageView {
+            view = existing
+        } else {
+            let iv = NSImageView(frame: NSRect(origin: .zero, size: tile.size))
+            iv.imageScaling = .scaleProportionallyUpOrDown
+            dockImageView = iv
+            view = iv
         }
+        view.frame = NSRect(origin: .zero, size: tile.size)
+        view.image = img
+        tile.contentView = view
+        tile.display()
     }
 
     @objc private func iconModeChanged(_ sender: NSSegmentedControl) {
