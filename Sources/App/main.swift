@@ -42,6 +42,7 @@ func savePrefs(_ p: Prefs) {
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow?
     var statusItem: NSStatusItem?
+    let adbpullController = AdbPullWindowController()
     private var isShuttingDown = false
     private let extID = "com.gefaass.pathcop.ext"
 
@@ -55,6 +56,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        buildMainMenu()
 
         if !FileManager.default.fileExists(atPath: prefsURL.path) {
             savePrefs(Prefs())
@@ -67,6 +69,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.isShuttingDown = true
         }
 
+        adbpullController.onWindowClosed = { [weak self] in
+            self?.updateActivationPolicy()
+        }
+
         runTool("/usr/bin/pluginkit", ["-e", "use", "-i", extID])
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -74,15 +80,40 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             btn.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "pathcop")
         }
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(showWindow), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "adbpull", action: #selector(showAdbPullWindow), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "pathcop", action: #selector(showPathcopWindow), keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit pathcop", action: #selector(quitApp), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Quit both", action: #selector(quitApp), keyEquivalent: ""))
         statusItem?.menu = menu
 
-        buildWindow()
+        buildPathcopWindow()
     }
 
-    func buildWindow() {
+    private func buildMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "adbpull", action: #selector(showAdbPullWindow), keyEquivalent: ""))
+        appMenu.addItem(NSMenuItem(title: "pathcop", action: #selector(showPathcopWindow), keyEquivalent: ""))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Quit both", action: #selector(quitApp), keyEquivalent: "q"))
+        appMenuItem.submenu = appMenu
+
+        let editMenuItem = NSMenuItem()
+        mainMenu.addItem(editMenuItem)
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenuItem.submenu = editMenu
+
+        NSApp.mainMenu = mainMenu
+    }
+
+    func buildPathcopWindow() {
         if window != nil {
             window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -144,7 +175,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hint.textColor = .secondaryLabelColor
         w.contentView?.addSubview(hint)
 
-        let quit = NSButton(title: "Quit pathcop", target: self, action: #selector(quitApp))
+        let quit = NSButton(title: "Quit both", target: self, action: #selector(quitApp))
         quit.frame = NSRect(x: 20, y: 15, width: 120, height: 28)
         quit.bezelStyle = .rounded
         w.contentView?.addSubview(quit)
@@ -246,30 +277,71 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         savePrefs(prefs)
     }
 
-    @objc func showWindow() {
+    @objc func showPathcopWindow() {
         NSApp.setActivationPolicy(.regular)
-        buildWindow()
+        buildPathcopWindow()
+    }
+
+    @objc func showAdbPullWindow() {
+        adbpullController.showWindow()
     }
 
     @objc func quitApp() {
         NSApp.terminate(nil)
     }
 
-    // Close button: window goes away, Dock icon goes away, app keeps running.
-    // Reopen from the menu bar icon.
+    private func updateActivationPolicy() {
+        let pathcopOpen = (window?.isVisible == true)
+        let adbpullOpen = adbpullController.isWindowVisible
+        if !pathcopOpen && !adbpullOpen {
+            NSApp.setActivationPolicy(.accessory)
+        }
+    }
+
+    // Close button hides only this window; the other window, active adb
+    // transfers, and the menu bar item keep running untouched.
     func windowWillClose(_ notification: Notification) {
         window?.orderOut(nil)
-        NSApp.setActivationPolicy(.accessory)
+        updateActivationPolicy()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showWindow()
+        if adbpullController.isWindowVisible {
+            adbpullController.showWindow()
+        } else {
+            showPathcopWindow()
+        }
         return true
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !isShuttingDown && adbpullController.isTransferRunning {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Transfer in progress"
+            alert.informativeText = "Quitting now will cancel the active Android transfer and stop pathcop. Source files on the phone remain untouched."
+            alert.addButton(withTitle: "Cancel transfer and quit")
+            alert.addButton(withTitle: "Keep running")
+            alert.window.appearance = NSAppearance(named: .darkAqua)
+            if alert.runModal() == .alertFirstButtonReturn {
+                adbpullController.cancelActiveTransfer()
+                return .terminateNow
+            }
+            updateActivationPolicy()
+            return .terminateCancel
+        }
+        if adbpullController.isTransferRunning {
+            adbpullController.cancelActiveTransfer()
+        }
+        return .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        adbpullController.cancelActiveTransfer()
         // Leave the extension enabled during logout/reboot. When the user
-        // explicitly quits pathcop, disable and stop the extension process so
+        // explicitly quits, disable and stop the extension process so
         // the Finder context menu disappears right away.
         guard !isShuttingDown else { return }
         runTool("/usr/bin/pluginkit", ["-e", "ignore", "-i", extID], wait: true)
