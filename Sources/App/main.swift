@@ -11,7 +11,7 @@ let coordinator = AppCoordinator(
     utilityModules: [
         ConfigModule()
     ],
-    defaultLaunchModuleId: "pathcop"
+    defaultLaunchModuleId: "config"
 )
 
 let app = NSApplication.shared
