@@ -79,6 +79,9 @@ echo "==> checksums (${CHECKSUMS})"
 shasum -a 256 "${ARM_DMG}" "${INTEL_DMG}" > "${CHECKSUMS}"
 cat "${CHECKSUMS}"
 
+echo "==> homebrew cask preview (Unnidentified/homebrew-tap Casks/pathcop.rb)"
+./scripts/render-cask.sh "${VERSION}"
+
 echo "==> done"
 ls -lh "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}"
 
