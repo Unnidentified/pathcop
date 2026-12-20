@@ -39,9 +39,20 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
 
         buildStatusBarMenu()
 
-        if let initial = allModules.first(where: { $0.moduleId == defaultLaunchModuleId }) {
+        if wasLaunchedAsLoginItem() {
+            syncActivationPolicy()
+        } else if let initial = allModules.first(where: { $0.moduleId == defaultLaunchModuleId }) {
             initial.showWindow()
         }
+    }
+
+    private func wasLaunchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == kAEOpenApplication,
+              let prop = event.paramDescriptor(forKeyword: keyAEPropData) else {
+            return false
+        }
+        return prop.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     private func buildStatusBarMenu() {
