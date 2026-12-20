@@ -20,14 +20,14 @@ body:
   - type: input
     id: volume
     attributes:
-      label: Location or volume type
-      description: Startup disk, Desktop, external drive, USB stick, SD card, DMG, or network share
+      label: Location, volume, or Android device
+      description: Startup disk, external drive (APFS/exFAT/NTFS), network share, or Android phone model for adbpull
     validations:
       required: false
   - type: textarea
     id: problem
     attributes:
       label: What happened
-      description: Which menu item or setting was involved, what you expected, and what actually happened
+      description: Which tool (pathcop or adbpull), option, expected behavior, and actual result or error
     validations:
       required: true
