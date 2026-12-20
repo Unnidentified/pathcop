@@ -42,6 +42,7 @@ cp build/pathext pathp.app/Contents/PlugIns/pathp.appex/Contents/MacOS/pathext
 cp Sources/Ext/Info.plist pathp.app/Contents/PlugIns/pathp.appex/Contents/Info.plist
 cp Sources/App/Info.plist pathp.app/Contents/Info.plist
 cp Resources/AppIcon*.icns pathp.app/Contents/Resources/
+cp Resources/MenuBarIcon*.png pathp.app/Contents/Resources/
 cp Resources/Assets.car pathp.app/Contents/Resources/
 cp PkgInfo pathp.app/Contents/ 2>/dev/null || printf 'APPL????' > pathp.app/Contents/PkgInfo
 

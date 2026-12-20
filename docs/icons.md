@@ -48,7 +48,8 @@ All generated icons, comparison sheets, `.icns` builds, and scripts are preserve
 | Round 5: 16 position variations | [assets/icons/positions_16/](../assets/icons/positions_16/) | 2 originals plus 14 inner-frame position and palette shifts (`pos_01.png` to `pos_16.png`), yielding `08 03 slate screen` | [positions_16.png](../assets/icons/positions_16/positions_16.png) |
 | Round 6: 3D hardware lighting | [assets/icons/dark_3d/](../assets/icons/dark_3d/) | Subtle, sculpted, and deep lighting tests on `04` (PNGs and `.icns`) | [dark_04_3d_compare.png](../assets/icons/dark_3d/dark_04_3d_compare.png) |
 | Round 7: Stepped-well depth | [assets/icons/dark_3d_deepwell/](../assets/icons/dark_3d_deepwell/) | Deeper stepped-well lighting tests on `04` (PNGs and `.icns`) | [dark_04_deepwell_compare.png](../assets/icons/dark_3d_deepwell/dark_04_deepwell_compare.png) |
-| Final deliverables | [assets/icons/final/](../assets/icons/final/) | Selected dark and light 1024px PNGs, `.icns` files, cream pocket alternate, and preview | [dark_and_light_preview.png](../assets/icons/final/dark_and_light_preview.png) |
+| Final deliverables | [assets/icons/final/](../assets/icons/final/) | Selected dark and light 1024px PNGs, `.icns` files, full-bleed `AppIcon.icon` source bundle, cream pocket alternate, and preview | [dark_and_light_preview.png](../assets/icons/final/dark_and_light_preview.png) |
+| Native menu bar glyph | [assets/icons/menubar/](../assets/icons/menubar/) | Simplified Bauhaus nested-square template icon (`18x18` 1x, `36x36` 2x, `512x512` source) and preview | [menubar_preview.png](../assets/icons/menubar/menubar_preview.png) |
 
 ## Contact sheet previews
 
@@ -80,3 +81,5 @@ All procedural scripts live under [assets/icons/scripts/](../assets/icons/script
 | `make_positions_16.py` | `assets/icons/positions_16/` |
 | `make_3d_dark.py` | `assets/icons/dark_3d/` |
 | `make_3d_deepwell.py` | `assets/icons/dark_3d_deepwell/` |
+| `make_app_icon_bundle.py` | `assets/icons/final/AppIcon.icon/` and `Resources/Assets.car` |
+| `make_menubar_icon.py` | `assets/icons/menubar/` and `Resources/MenuBarIcon*.png` |

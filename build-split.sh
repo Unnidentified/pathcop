@@ -57,6 +57,7 @@ build_one() {
   cp Sources/Ext/Info.plist "${OUT}/Contents/PlugIns/pathp.appex/Contents/Info.plist"
   cp Sources/App/Info.plist "${OUT}/Contents/Info.plist"
   cp Resources/AppIcon*.icns "${OUT}/Contents/Resources/"
+  cp Resources/MenuBarIcon*.png "${OUT}/Contents/Resources/"
   cp Resources/Assets.car "${OUT}/Contents/Resources/"
   printf 'APPL????' > "${OUT}/Contents/PkgInfo"
 
