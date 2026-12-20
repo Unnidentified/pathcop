@@ -93,9 +93,10 @@ Built only. To publish:
 
 Or manually:
   git tag ${VERSION} && git push origin ${VERSION}
+  python3 scripts/extract-changelog.py ${VERSION} > /tmp/pathp-notes.md
   gh release create ${VERSION} \\
     "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \\
-    --title "${VERSION}" --notes-file CHANGELOG-${VERSION}.md
+    --title "${VERSION}" --notes-file /tmp/pathp-notes.md
 EOF
   exit 0
 fi
@@ -110,13 +111,17 @@ git push origin main
 git push origin "${VERSION}"
 
 echo "==> github release"
-notes_flag="--generate-notes"
-if [ -f "CHANGELOG-${VERSION}.md" ]; then
-  notes_flag="--notes-file CHANGELOG-${VERSION}.md"
+notes_file=$(mktemp)
+if python3 scripts/extract-changelog.py "${VERSION}" > "${notes_file}" 2>/dev/null; then
+  gh release create "${VERSION}" \
+    "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \
+    --title "${VERSION}" --notes-file "${notes_file}"
+else
+  gh release create "${VERSION}" \
+    "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \
+    --title "${VERSION}" --generate-notes
 fi
-gh release create "${VERSION}" \
-  "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \
-  --title "${VERSION}" $notes_flag
+rm -f "${notes_file}"
 
 echo "==> released"
 gh release view "${VERSION}"

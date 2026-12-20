@@ -9,7 +9,7 @@ The version string must match in four places before releasing (`release.sh` chec
 3. `CFBundleShortVersionString` (and bump `CFBundleVersion`) in `Sources/Ext/Info.plist`
 4. Direct download links in `README.md` (`releases/download/<version>/...`)
 
-Also add `CHANGELOG-<version>.md` at the repo root with short plain release notes.
+Also add a `## <version>` section at the top of [docs/changelog.md](changelog.md) with short plain release notes.
 
 ## Branch and PR conventions
 
@@ -48,7 +48,7 @@ codesign -v --deep --strict pathp.app pathp-arm.app pathp-intel.app
 1. Merge the version bump to `main` first.
 2. Open **Actions > Build** on GitHub.
 3. Tick `release` and run the workflow on `main`.
-4. It runs checks and tests, builds both DMGs and `SHA256SUMS.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using `CHANGELOG-<version>.md` if present.
+4. It runs checks and tests, builds both DMGs and `SHA256SUMS.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using the matching section in `docs/changelog.md` via `scripts/extract-changelog.py`.
 
 ## Updating the Homebrew tap
 
