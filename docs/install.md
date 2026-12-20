@@ -48,7 +48,7 @@ brew install --cask adbpull
 5. Go to **System Settings > General > Login Items & Extensions > Finder Extensions** and toggle **pathp** on.
 6. Relaunch Finder (or run `killall Finder`) if the menu does not appear immediately.
 
-Use the menu bar icon (`adbpull`, `pathcop`, `Theme`, `Quit both`) to open any window. Closing a window hides only that window and leaves the other tools and any active Android transfer running. Use **Quit pathcop** or **Quit adbpull** inside a window to stop only that module, or click **Quit both** (or press `Cmd+Q`) in the menu bar to terminate the entire app.
+Use the menu bar icon (`adbpull`, `pathcop`, `Config`, `Quit both`) to open any window. Closing a window hides only that window and leaves the other tools and any active Android transfer running. Use **Quit pathcop** or **Quit adbpull** inside a window to stop only that module, or click **Quit both** (or press `Cmd+Q`) in the menu bar to terminate the entire app.
 
 ## Build from source
 
@@ -81,7 +81,7 @@ Fork the repo, open the **Actions** tab, and run the **Build** workflow. Leave `
 
 ## Uninstall
 
-1. Click **Quit both** from the menu bar icon (disable **Start on login** in the `pathcop` window first if enabled).
+1. Click **Quit both** from the menu bar icon (disable **Start on login** in the `Config` window first if enabled).
 2. Remove `/Applications/pathp.app` (or run `brew uninstall --cask pathp`).
 3. Optionally delete preferences at `~/Library/Application Support/pathp/` and `~/Library/Preferences/com.gefaass.pathp.plist`.
 4. Run `killall Finder`.

@@ -8,14 +8,14 @@
 |---|---|---|
 | `Sources/App/main.swift` | `com.gefaass.pathp` | Thin bootstrap wiring modules into `AppCoordinator` |
 | `Sources/App/Core/AppModule.swift` | `com.gefaass.pathp` | Minimal `AppModule` protocol and activation-policy helper |
-| `Sources/App/Core/AppCoordinator.swift` | `com.gefaass.pathp` | Owns menu bar (`adbpull`, `pathcop`, separator, `Theme`, `Quit both`), main menu, window policy, and safe `Quit both` |
-| `Sources/App/Modules/Pathcop/PathcopModule.swift` | `com.gefaass.pathp` | Isolated `pathcop` settings window, `prefs.json` migration, login item, and FinderSync start/stop (`Quit pathcop`) |
+| `Sources/App/Core/AppCoordinator.swift` | `com.gefaass.pathp` | Owns menu bar (`adbpull`, `pathcop`, separator, `Config`, `Quit both`), main menu, window policy, and safe `Quit both` |
+| `Sources/App/Modules/Pathcop/PathcopModule.swift` | `com.gefaass.pathp` | Isolated `pathcop` settings window, `prefs.json` migration, and FinderSync start/stop (`Quit pathcop`) |
 | `Sources/App/Modules/AdbPull/AdbPullWindowController.swift` | `com.gefaass.pathp` | Isolated `adbpull` window, Finder-style expandable `NSOutlineView` browser sheet, and `Quit adbpull` |
 | `Sources/App/Modules/AdbPull/AdbClient.swift` | `com.gefaass.pathp` | Automatic `adb` lookup, cancellable process runner, device detection, remote listing and inventory queries |
 | `Sources/App/Modules/AdbPull/TransferEngine.swift` | `com.gefaass.pathp` | Preflight checks (existence, exact bytes, free space, NTFS scan), non-nesting folder and single-file `adb pull`, live progress poller |
 | `Sources/App/Modules/AdbPull/Verifier.swift` | `com.gefaass.pathp` | Parallel Android `sha256sum`, sequential single-stream local `CC_SHA256`, single-file and folder verification with NFC path comparison |
 | `Sources/App/Modules/AdbPull/CoreLogic.swift` | `com.gefaass.pathp` | Pure functions for device parsing, remote entry parsing, NTFS scanning, pull planning, manifest diffing, and formatting |
-| `Sources/App/Modules/Theme/ThemeModule.swift` | `com.gefaass.pathp` | Standalone `Theme` window (`App icon`: `Auto` / `Dark` / `Light`), macOS theme observers, and `NSDockTile.contentView` rendering |
+| `Sources/App/Modules/Config/ConfigModule.swift` | `com.gefaass.pathp` | Standalone `Config` window (`App icon`: `Auto` / `Dark` / `Light`, `Start on login`), macOS theme observers, and `NSDockTile.contentView` rendering |
 | `Sources/Ext/FinderSync.swift` | `com.gefaass.pathp.ext` | Sandboxed `FIFinderSync` extension implementing the 4 context menu actions |
 | `Sources/Ext/main.m` | `pathext` | Calls `NSExtensionMain(argc, argv)` |
 | `Resources/AppIcon*.icns` & `Resources/Assets.car` | Icons | Dark default (`AppIcon.icns`, `AppIconDark.icns`), Light (`AppIconLight.icns`), and compiled Light+Dark asset catalog (`Assets.car`) |
@@ -29,7 +29,7 @@
 
 ## Process and window lifecycle
 
-One host app process coordinates three isolated modules (`AdbPull`, `Pathcop`, `Theme`) through `AppCoordinator` without modules referencing each other directly. The menu bar item (`doc.on.doc` SF Symbol) exposes `adbpull`, `pathcop`, separator, `Theme`, and `Quit both`:
+One host app process coordinates three isolated modules (`AdbPull`, `Pathcop`, `Config`) through `AppCoordinator` without modules referencing each other directly. The menu bar item (`doc.on.doc` SF Symbol) exposes `adbpull`, `pathcop`, separator, `Config`, and `Quit both`:
 
 - Opening any module window switches activation policy to `.regular` and focuses only that window without disturbing the others.
 - Closing any window hides only that window. An active `adb` transfer continues running in the background if the `adbpull` window is closed, and reopening `adbpull` restores live progress.
@@ -44,9 +44,9 @@ All `adb` subprocess execution lives strictly inside the unprivileged host app (
 
 `pathp.app` ships `AppIcon.icns` (dark default), `AppIconDark.icns`, `AppIconLight.icns`, and `Assets.car` (compiled with explicit Light and Dark `AppIcon` appearances targeting macOS 11.0+) in `Contents/Resources/` (see [icons.md](icons.md) for the full design study and archive).
 
-- The standalone `Theme` window (`App icon`: `Auto`, `Dark`, `Light`) persists `appIconMode` in `UserDefaults`, defaulting to `auto`.
-- In `auto` mode, `ThemeModule` observes `AppleInterfaceThemeChangedNotification`, `AppleIconAppearanceThemeChangedNotification`, and `NSApp.effectiveAppearance` KVO, checking both `AppleInterfaceStyle` and `AppleIconAppearanceTheme`.
-- At runtime, `ThemeModule` renders the active icon directly into `NSApp.dockTile.contentView` (in addition to `NSApp.applicationIconImage`) so macOS Dock force-dark-icons (`RegularDark`) preserves the exact `#3D5462` Slate icon instead of auto-darkening it to near-black.
+- The standalone `Config` window (`App icon`: `Auto`, `Dark`, `Light`, plus `Start on login`) persists `appIconMode` in `UserDefaults`, defaulting to `auto`.
+- In `auto` mode, `ConfigModule` observes `AppleInterfaceThemeChangedNotification`, `AppleIconAppearanceThemeChangedNotification`, and `NSApp.effectiveAppearance` KVO, checking both `AppleInterfaceStyle` and `AppleIconAppearanceTheme`.
+- At runtime, `ConfigModule` renders the active icon directly into `NSApp.dockTile.contentView` (in addition to `NSApp.applicationIconImage`) so macOS Dock force-dark-icons (`RegularDark`) preserves the exact `#3D5462` Slate icon instead of auto-darkening it to near-black.
 
 ## Settings sharing and migration
 

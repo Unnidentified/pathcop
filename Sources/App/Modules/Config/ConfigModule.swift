@@ -1,4 +1,5 @@
 import Cocoa
+import ServiceManagement
 
 enum AppIconMode: String, CaseIterable {
     case auto
@@ -24,15 +25,16 @@ enum AppIconMode: String, CaseIterable {
     }
 }
 
-// Isolated Theme module: manages adaptive dark/light app icon switching and
-// a minimal standalone Theme window containing only the App icon control.
-final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
-    let moduleId = "theme"
-    let menuTitle = "Theme"
+// Isolated Config module: manages adaptive dark/light app icon switching,
+// app-wide login item registration, and the standalone Config window.
+final class ConfigModule: NSObject, NSWindowDelegate, AppModule {
+    let moduleId = "config"
+    let menuTitle = "Config"
     var onWindowStateChanged: (() -> Void)?
 
     private var window: NSWindow?
     private var iconModeControl: NSSegmentedControl?
+    private var loginCheckbox: NSButton?
     private var appearanceObservation: NSKeyValueObservation?
     private var cachedDarkIcon: NSImage?
     private var cachedLightIcon: NSImage?
@@ -56,6 +58,7 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
         NSApp.setActivationPolicy(.regular)
         if let existing = window {
             iconModeControl?.selectedSegment = currentIconMode.segmentIndex
+            loginCheckbox?.state = isLoginItem() ? .on : .off
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -70,12 +73,12 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
 
     private func buildWindow() {
         let w = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 64),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 100),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        w.title = "Theme"
+        w.title = "Config"
         w.delegate = self
         w.isReleasedWhenClosed = false
         w.center()
@@ -84,7 +87,7 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
 
         let iconLbl = NSTextField(labelWithString: "App icon")
         iconLbl.font = .systemFont(ofSize: 12)
-        iconLbl.frame = NSRect(x: 20, y: 23, width: 66, height: 18)
+        iconLbl.frame = NSRect(x: 20, y: 59, width: 66, height: 18)
         cv.addSubview(iconLbl)
 
         let iconSeg = NSSegmentedControl(
@@ -94,14 +97,98 @@ final class ThemeModule: NSObject, NSWindowDelegate, AppModule {
             action: #selector(iconModeChanged(_:))
         )
         iconSeg.controlSize = .small
-        iconSeg.frame = NSRect(x: 92, y: 20, width: 208, height: 24)
+        iconSeg.frame = NSRect(x: 92, y: 56, width: 208, height: 24)
         iconSeg.selectedSegment = currentIconMode.segmentIndex
         cv.addSubview(iconSeg)
         self.iconModeControl = iconSeg
 
+        let login = NSButton(checkboxWithTitle: "Start on login", target: self, action: #selector(toggledLogin(_:)))
+        login.frame = NSRect(x: 20, y: 20, width: 280, height: 20)
+        login.state = isLoginItem() ? .on : .off
+        cv.addSubview(login)
+        self.loginCheckbox = login
+
         self.window = w
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func isLoginItem() -> Bool {
+        if #available(macOS 13.0, *) {
+            return modernLoginEnabled()
+        } else {
+            return legacyLoginItemEnabled()
+        }
+    }
+
+    private func setLoginItem(_ enabled: Bool) {
+        if #available(macOS 13.0, *) {
+            modernSetLogin(enabled: enabled)
+        } else {
+            setLegacyLoginItem(enabled)
+        }
+    }
+
+    @available(macOS 13.0, *)
+    private func modernLoginEnabled() -> Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
+    @available(macOS 13.0, *)
+    private func modernSetLogin(enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            NSSound.beep()
+        }
+    }
+
+    // macOS 11/12 fallback: LSSharedFileList login items.
+    private func loginItemsList() -> LSSharedFileList? {
+        LSSharedFileListCreate(nil, kLSSharedFileListSessionLoginItems.takeRetainedValue(), nil)?.takeRetainedValue()
+    }
+
+    private func legacyLoginItemEnabled() -> Bool {
+        guard let list = loginItemsList() else { return false }
+        let items = LSSharedFileListCopySnapshot(list, nil)?.takeRetainedValue() as? [LSSharedFileListItem] ?? []
+        let appURL = Bundle.main.bundleURL as URL
+        for item in items {
+            var resolved: Unmanaged<CFURL>?
+            if LSSharedFileListItemResolve(item, 0, &resolved, nil) == noErr,
+               let url = resolved?.takeRetainedValue() as URL?,
+               url == appURL {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func setLegacyLoginItem(_ enabled: Bool) {
+        guard let list = loginItemsList() else { NSSound.beep(); return }
+        let appURL = Bundle.main.bundleURL as CFURL
+        if enabled {
+            LSSharedFileListInsertItemURL(list, kLSSharedFileListItemBeforeFirst.takeRetainedValue(), nil, nil, appURL, nil, nil)
+        } else {
+            let items = LSSharedFileListCopySnapshot(list, nil)?.takeRetainedValue() as? [LSSharedFileListItem] ?? []
+            let target = Bundle.main.bundleURL
+            for item in items {
+                var resolved: Unmanaged<CFURL>?
+                if LSSharedFileListItemResolve(item, 0, &resolved, nil) == noErr,
+                   let url = resolved?.takeRetainedValue() as URL?,
+                   url == target {
+                    LSSharedFileListItemRemove(list, item)
+                }
+            }
+        }
+    }
+
+    @objc private func toggledLogin(_ sender: NSButton) {
+        setLoginItem(sender.state == .on)
+        sender.state = isLoginItem() ? .on : .off
     }
 
     private func setupAppIconObservers() {
