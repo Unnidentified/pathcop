@@ -1,49 +1,49 @@
 # Troubleshooting
 
-## macOS says `pathcop` is damaged or cannot be opened
+## macOS says `pathp` is damaged or cannot be opened
 
 The DMG is ad-hoc signed without Apple notarization. Strip quarantine once:
 
 ```bash
-xattr -cr /Applications/pathcop.app
+xattr -cr /Applications/pathp.app
 ```
 
 If macOS still blocks it, remove any old copy from `/Applications`, re-drag from the DMG (or reinstall via Homebrew), run `xattr -cr` again, and open it.
 
 ## Right-click menu does not show up
 
-1. Open **System Settings > General > Login Items & Extensions > Finder Extensions** and confirm **pathcop** is toggled on.
+1. Open **System Settings > General > Login Items & Extensions > Finder Extensions** and confirm **pathp** is toggled on.
 2. Check extension registration from Terminal:
    ```bash
-   pluginkit -m -v -i com.gefaass.pathcop.ext
+   pluginkit -m -v -i com.gefaass.pathp.ext
    ```
    To force-enable it:
    ```bash
-   pluginkit -e use -i com.gefaass.pathcop.ext
+   pluginkit -e use -i com.gefaass.pathp.ext
    ```
 3. Restart Finder:
    ```bash
    killall Finder
    ```
-4. Make sure only one copy of `pathcop.app` exists on disk (remove build outputs or duplicates from `Downloads`).
+4. Make sure only one copy of `pathp.app` exists on disk (remove build outputs, old `pathcop.app`, or duplicates from `Downloads`).
 
 ## Menu does not appear on external drives or network shares
 
-Update to `1.3` or newer (`2.0` includes this). `Resources/ext.entitlements` includes `/Volumes/` and `FinderSync` registers mounted volumes live. Note that loose files at the root of an external drive do not show the menu because top-level subdirectories are registered instead of the drive root (see [limitations.md](limitations.md)).
+Update to `2.1` (`pathp`) or newer. `Resources/ext.entitlements` includes `/Volumes/` and `FinderSync` registers mounted volumes live. Note that loose files at the root of an external drive do not show the menu because top-level subdirectories are registered instead of the drive root (see [limitations.md](limitations.md)).
 
 ## Settings changes do not apply
 
-Check that `~/Library/Application Support/pathcop/prefs.json` exists and is readable:
+Check that `~/Library/Application Support/pathp/prefs.json` exists and is readable:
 
 ```bash
-cat ~/Library/Application Support/pathcop/prefs.json
+cat ~/Library/Application Support/pathp/prefs.json
 ```
 
-The extension reads `prefs.json` on every right-click, so toggling a checkbox applies immediately without restarting `pathcop` or Finder.
+The extension reads `prefs.json` on every right-click, so toggling a checkbox applies immediately without restarting `pathp` or Finder.
 
 ## `Start on login` checkbox unchecks itself
 
-On macOS 13+, `SMAppService.mainApp.register()` can fail if the app is launched from a DMG or translocated path instead of `/Applications/pathcop.app`. Drag it to `/Applications`, run `xattr -cr`, relaunch, and toggle again.
+On macOS 13+, `SMAppService.mainApp.register()` can fail if the app is launched from a DMG or translocated path instead of `/Applications/pathp.app`. Drag it to `/Applications`, run `xattr -cr`, relaunch, and toggle again.
 
 ## Copy Contents prints `(no readable text files found)`
 

@@ -4,7 +4,7 @@ Current-state maintainer runbook. Read this before working on the repo.
 
 ## What this is
 
-Unified native macOS utility (`com.gefaass.pathcop` + `com.gefaass.pathcop.ext`) shipping two tools inside one app bundle with independent windows and a shared menu bar menu (`adbpull`, `pathcop`, `Quit both`):
+**pathp** ("path, paste": copy from a place, place in another) is a unified native macOS utility (`com.gefaass.pathp` + `com.gefaass.pathp.ext`) shipping two tools inside one app bundle with independent windows and a shared menu bar menu (`adbpull`, `pathcop`, `Quit both`):
 
 - **pathcop**: sandboxed Finder Sync extension adding **Copy Path**, **Copy Tree**, **Copy Contents**, and **Copy Filename** to Finder's context menu.
 - **adbpull**: Android folder and file transfer window over local `adb`, with a Finder-style expandable browser, preflight free-space and NTFS checks, and optional SHA-256 verification.
@@ -13,11 +13,10 @@ Built directly with `swiftc` and `clang`, no Xcode project and no third-party de
 
 ## Current state
 
-- Version `2.0` (`CFBundleVersion` `5`), macOS `11.0+` on both `arm64` and `x86_64`.
-- Pending renames:
-  - Repository rename (`Unnidentified/pathcop`) is **pending**.
-  - `.app` bundle rename (`pathcop.app`, `pathcop-arm.app`, `pathcop-intel.app`, and cask token `pathcop`) is **pending**.
-- Full technical detail lives in [architecture.md](architecture.md). Other docs: [install.md](install.md), [limitations.md](limitations.md), [troubleshooting.md](troubleshooting.md), [releasing.md](releasing.md).
+- Version `2.1` (`CFBundleVersion` `6`), macOS `11.0+` on both `arm64` and `x86_64`.
+- Renamed cleanly from `pathcop` to `pathp` (`pathp.app`, `pathp-arm.app`, `pathp-intel.app`, `com.gefaass.pathp`, `com.gefaass.pathp.ext`, Homebrew cask `Unnidentified/tap/pathp`), with automatic migration from legacy `pathcop/prefs.json` and `com.gefaass.pathcop` `adbpull.*` defaults.
+- Adaptive dark (`04 Slate Minimal`) and light (`08 03 slate screen`) Bauhaus app icons bundled in `Resources/` (`AppIcon.icns`, `AppIconDark.icns`, `AppIconLight.icns`) with automatic macOS theme switching and an `Auto` / `Dark` / `Light` toggle in settings.
+- Full technical detail lives in [architecture.md](architecture.md). Other docs: [icons.md](icons.md), [install.md](install.md), [limitations.md](limitations.md), [troubleshooting.md](troubleshooting.md), [releasing.md](releasing.md).
 
 ## Rules
 
@@ -31,4 +30,4 @@ Built directly with `swiftc` and `clang`, no Xcode project and no third-party de
 
 ## Releasing
 
-Use `./release.sh --publish` locally on macOS (or run the **Build** workflow on GitHub with `release` ticked), then update `Casks/pathcop.rb` in `Unnidentified/homebrew-tap` using `./scripts/render-cask.sh`. See [releasing.md](releasing.md).
+Use `./release.sh --publish` locally on macOS (or run the **Build** workflow on GitHub with `release` ticked), then update `Casks/pathp.rb` in `Unnidentified/homebrew-tap` using `./scripts/render-cask.sh`. See [releasing.md](releasing.md).

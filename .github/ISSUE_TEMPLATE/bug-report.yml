@@ -13,8 +13,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: pathcop version
-      description: Release version you installed (for example 1.3)
+      label: pathp version
+      description: Release version you installed (for example 2.1)
     validations:
       required: true
   - type: input

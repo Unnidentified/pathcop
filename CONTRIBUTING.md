@@ -1,6 +1,6 @@
-# Contributing to pathcop
+# Contributing to pathp
 
-Thank you for helping improve pathcop. Please read [docs/handoff.md](docs/handoff.md) before changing code.
+Thank you for helping improve pathp. Please read [docs/handoff.md](docs/handoff.md) before changing code.
 
 ## Requirements
 
@@ -11,14 +11,15 @@ Thank you for helping improve pathcop. Please read [docs/handoff.md](docs/handof
 ## Building and Checking Locally
 
 ```bash
-bash -n build.sh build-split.sh release.sh
+bash -n build.sh build-split.sh release.sh scripts/render-cask.sh
 python3 scripts/check-style.py
+SDK=$(xcrun --show-sdk-path)
+mkdir -p build
+swiftc -sdk "$SDK" -o build/run-tests Sources/App/AdbPull/CoreLogic.swift Tests/run-tests.swift && ./build/run-tests
 ./build-split.sh
 ```
 
-Once unit tests exist under `Tests/run-tests.swift`, run them locally too before opening a PR.
-
-`./build-split.sh` produces `pathcop-arm.app` and `pathcop-intel.app`, both ad-hoc signed with `macOS 11.0` minimum deployment target.
+`./build-split.sh` produces `pathp-arm.app` and `pathp-intel.app`, both ad-hoc signed with `macOS 11.0` minimum deployment target.
 
 ## Pull Requests and Commit Style
 
@@ -34,7 +35,7 @@ Once unit tests exist under `Tests/run-tests.swift`, run them locally too before
 ## Hard Constraints
 
 - Keep the macOS 11.0 floor in `build.sh`, `build-split.sh`, `release.sh`, and both `Info.plist` files. Gate newer APIs (such as `SMAppService`) behind `#available`.
-- Keep `pathcop.app` free of third-party runtime dependencies and network access.
+- Keep `pathp.app` free of third-party runtime dependencies and network access.
 - Keep the FinderSync extension safe on right-click: no per-volume `stat()` or symlink resolution on the menu path, and never invoke `adb` inside the sandboxed extension.
 - Never silently raise or remove the safety caps on tree depth, entry count, or clipboard content size.
 - Never delete or modify source files on a connected Android device.
