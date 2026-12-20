@@ -127,52 +127,52 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
 
         let title = NSTextField(labelWithString: "Finder menu items")
         title.font = .boldSystemFont(ofSize: 13)
-        title.frame = NSRect(x: 20, y: 310, width: 280, height: 20)
+        title.frame = NSRect(x: 20, y: 314, width: 280, height: 20)
         w.contentView?.addSubview(title)
 
         let cp = NSButton(checkboxWithTitle: "Copy Path", target: self, action: #selector(toggled(_:)))
-        cp.frame = NSRect(x: 20, y: 280, width: 280, height: 20)
+        cp.frame = NSRect(x: 20, y: 284, width: 280, height: 20)
         cp.state = prefs.copyPath ? .on : .off
         cp.identifier = NSUserInterfaceItemIdentifier("copyPath")
         w.contentView?.addSubview(cp)
 
         let ct = NSButton(checkboxWithTitle: "Copy Tree", target: self, action: #selector(toggled(_:)))
-        ct.frame = NSRect(x: 20, y: 258, width: 280, height: 20)
+        ct.frame = NSRect(x: 20, y: 262, width: 280, height: 20)
         ct.state = prefs.copyTree ? .on : .off
         ct.identifier = NSUserInterfaceItemIdentifier("copyTree")
         w.contentView?.addSubview(ct)
 
         let cc = NSButton(checkboxWithTitle: "Copy Contents", target: self, action: #selector(toggled(_:)))
-        cc.frame = NSRect(x: 20, y: 236, width: 280, height: 20)
+        cc.frame = NSRect(x: 20, y: 240, width: 280, height: 20)
         cc.state = prefs.copyContents ? .on : .off
         cc.identifier = NSUserInterfaceItemIdentifier("copyContents")
         w.contentView?.addSubview(cc)
 
         let cf = NSButton(checkboxWithTitle: "Copy Filename", target: self, action: #selector(toggled(_:)))
-        cf.frame = NSRect(x: 20, y: 214, width: 280, height: 20)
+        cf.frame = NSRect(x: 20, y: 218, width: 280, height: 20)
         cf.state = prefs.copyFilename ? .on : .off
         cf.identifier = NSUserInterfaceItemIdentifier("copyFilename")
         w.contentView?.addSubview(cf)
 
-        let login = NSButton(checkboxWithTitle: "Start on login", target: self, action: #selector(toggledLogin(_:)))
-        login.frame = NSRect(x: 20, y: 170, width: 280, height: 20)
-        login.state = isLoginItem() ? .on : .off
-        w.contentView?.addSubview(login)
-
         let ext = NSButton(checkboxWithTitle: "Filenames keep extension", target: self, action: #selector(toggled(_:)))
-        ext.frame = NSRect(x: 40, y: 148, width: 260, height: 20)
+        ext.frame = NSRect(x: 40, y: 196, width: 260, height: 20)
         ext.state = prefs.filenameKeepExtension ? .on : .off
         ext.identifier = NSUserInterfaceItemIdentifier("filenameKeepExtension")
         w.contentView?.addSubview(ext)
 
+        let login = NSButton(checkboxWithTitle: "Start on login", target: self, action: #selector(toggledLogin(_:)))
+        login.frame = NSRect(x: 20, y: 160, width: 280, height: 20)
+        login.state = isLoginItem() ? .on : .off
+        w.contentView?.addSubview(login)
+
         let hint = NSTextField(wrappingLabelWithString: "Right-click anywhere in Finder. Enable pathp first under System Settings > General > Login Items & Extensions > Finder Extensions.")
-        hint.frame = NSRect(x: 20, y: 55, width: 280, height: 80)
+        hint.frame = NSRect(x: 20, y: 60, width: 280, height: 82)
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
         w.contentView?.addSubview(hint)
 
         let quit = NSButton(title: "Quit pathcop", target: self, action: #selector(quitPathcopOnly))
-        quit.frame = NSRect(x: 20, y: 15, width: 120, height: 28)
+        quit.frame = NSRect(x: 20, y: 16, width: 120, height: 28)
         quit.bezelStyle = .rounded
         w.contentView?.addSubview(quit)
 

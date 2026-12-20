@@ -13,7 +13,7 @@ enum AdbError: LocalizedError {
         case .adbNotFound:
             return "adb not found. Install Android Platform Tools or put adb in ~/Downloads/platform-tools/adb."
         case .noDeviceConnected:
-            return "No Android device connected. Plug in via USB and enable USB debugging."
+            return "No Android device connected"
         case .deviceUnauthorized(let serial):
             return "Device \(serial) is unauthorized. Unlock your phone and accept the USB debugging prompt."
         case .deviceOffline(let serial):

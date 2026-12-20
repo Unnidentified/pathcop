@@ -652,11 +652,11 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
 
         let header = NSTextField(labelWithString: "Android transfer")
         header.font = .boldSystemFont(ofSize: 13)
-        header.frame = NSRect(x: 20, y: 374, width: 220, height: 20)
+        header.frame = NSRect(x: 20, y: 374, width: 220, height: 18)
         cv.addSubview(header)
 
         let refresh = NSButton(title: "Refresh", target: self, action: #selector(refreshDevices))
-        refresh.frame = NSRect(x: 254, y: 372, width: 66, height: 22)
+        refresh.frame = NSRect(x: 254, y: 371, width: 66, height: 22)
         refresh.bezelStyle = .rounded
         refresh.controlSize = .small
         cv.addSubview(refresh)
@@ -666,11 +666,11 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         devLbl.font = .systemFont(ofSize: 11)
         devLbl.textColor = .secondaryLabelColor
         devLbl.lineBreakMode = .byTruncatingTail
-        devLbl.frame = NSRect(x: 20, y: 352, width: 300, height: 16)
+        devLbl.frame = NSRect(x: 20, y: 357, width: 300, height: 15)
         cv.addSubview(devLbl)
         self.deviceLabel = devLbl
 
-        let devPop = NSPopUpButton(frame: NSRect(x: 18, y: 348, width: 304, height: 22), pullsDown: false)
+        let devPop = NSPopUpButton(frame: NSRect(x: 18, y: 352, width: 304, height: 22), pullsDown: false)
         devPop.controlSize = .small
         devPop.font = .systemFont(ofSize: 11)
         devPop.target = self
@@ -682,7 +682,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         let origTitle = NSTextField(labelWithString: "Origin (Android)")
         origTitle.font = .systemFont(ofSize: 11)
         origTitle.textColor = .secondaryLabelColor
-        origTitle.frame = NSRect(x: 20, y: 324, width: 300, height: 15)
+        origTitle.frame = NSRect(x: 20, y: 328, width: 300, height: 15)
         cv.addSubview(origTitle)
 
         let origField = NSTextField(frame: NSRect(x: 20, y: 298, width: 220, height: 22))
