@@ -27,7 +27,7 @@ brew install --cask android-platform-tools
 
 ### Install from DMG
 
-1. Download [pathp-2.1-arm64.dmg](https://github.com/Unnidentified/pathp/releases/download/2.1/pathp-2.1-arm64.dmg) (Apple Silicon) or [pathp-2.1-intel.dmg](https://github.com/Unnidentified/pathp/releases/download/2.1/pathp-2.1-intel.dmg) (Intel) from [Releases](https://github.com/Unnidentified/pathp/releases/latest).
+1. Download [pathp-2.2-arm64.dmg](https://github.com/Unnidentified/pathp/releases/download/2.2/pathp-2.2-arm64.dmg) (Apple Silicon) or [pathp-2.2-intel.dmg](https://github.com/Unnidentified/pathp/releases/download/2.2/pathp-2.2-intel.dmg) (Intel) from [Releases](https://github.com/Unnidentified/pathp/releases/latest).
 2. Drag `pathp.app` to `/Applications`.
 3. Strip quarantine (ad-hoc signed, not Apple notarized):
    ```bash
