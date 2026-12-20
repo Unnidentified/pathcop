@@ -64,16 +64,23 @@ class FinderSync: FIFinderSync {
 
     // Finder only asks an extension for a menu when the clicked item lives
     // under one of the registered directoryURLs. Registering "/" covers the
-    // boot volume and nothing else: a mounted drive in /Volumes is its own
-    // filesystem root, not a descendant of "/", so external disks, SD cards,
-    // USB sticks and network shares used to get no menu at all. So register
-    // every mounted volume, and keep the list current as drives come and go.
+    // boot volume only, because mounted drives under /Volumes are separate
+    // filesystem roots. However, putting a volume root directly into
+    // directoryURLs makes macOS replace that drive's sidebar icon with
+    // pathcop's app icon (FB16171915). So for non-root mounted volumes,
+    // register their top-level non-hidden subdirectories instead of the
+    // volume root itself. Scanning runs off the main thread so a stalled
+    // network share cannot hang Finder's right-click menu.
     private var volumeObservers: [NSObjectProtocol] = []
+    private let volumeScanQueue = DispatchQueue(label: "com.gefaass.pathcop.volume-scan", qos: .utility)
     private var lastVolumeRefresh = Date.distantPast
+    private var isRefreshingVolumes = false
 
     override init() {
         super.init()
-        // Watch everywhere: Desktop, any folder, any Finder window, any disk.
+        // Register "/" synchronously so the boot volume works immediately,
+        // then scan external volume subdirectories on the background queue.
+        FIFinderSyncController.default().directoryURLs = [URL(fileURLWithPath: "/")]
         refreshDirectoryURLs()
 
         let center = NSWorkspace.shared.notificationCenter
@@ -93,51 +100,72 @@ class FinderSync: FIFinderSync {
         for token in volumeObservers { center.removeObserver(token) }
     }
 
-    // "/Volumes/X/" and "/Volumes/X" are the same volume. Without trimming the
+    // "/Volumes/X/" and "/Volumes/X" are the same path. Without trimming the
     // trailing slash the change check below sees a difference every time and
-    // re-registers on every right-click.
+    // re-registers unnecessarily.
     private func normalized(_ path: String) -> String {
         var p = path
         while p.count > 1 && p.hasSuffix("/") { p.removeLast() }
         return p
     }
 
-    // Boot volume plus every mounted volume, as normalized paths.
-    // mountedVolumeURLs is backed by getmntinfo, so it already sees external
-    // disks, disk images, network shares and FUSE mounts. Hidden volumes are
-    // included on purpose: some drives and disk images mount hidden/nobrowse,
-    // and a redundant registration costs nothing next to a missing menu.
-    // Deliberately no per-volume stat() and no symlink resolution here: this
-    // runs on the right-click path, and a stalled share would hang the menu.
+    // Boot volume plus top-level visible subdirectories of every non-root
+    // mounted volume (skipping /System/Volumes/* which are internal OS mounts
+    // and symlinks to avoid loops or cross-volume jumps).
     private func desiredDirectoryURLs() -> Set<String> {
         var paths: Set<String> = ["/"]
-        for url in FileManager.default.mountedVolumeURLs(
+        let fm = FileManager.default
+        let volumes = fm.mountedVolumeURLs(
             includingResourceValuesForKeys: nil,
-            options: []) ?? [] {
-            paths.insert(normalized(url.path))
+            options: []) ?? []
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
+
+        for volumeURL in volumes {
+            let volPath = normalized(volumeURL.path)
+            if volPath == "/" || volPath.hasPrefix("/System/Volumes/") {
+                continue
+            }
+            let children = (try? fm.contentsOfDirectory(
+                at: volumeURL,
+                includingPropertiesForKeys: keys,
+                options: [.skipsHiddenFiles])) ?? []
+            for child in children {
+                let vals = try? child.resourceValues(forKeys: Set(keys))
+                guard vals?.isDirectory == true, vals?.isSymbolicLink != true else {
+                    continue
+                }
+                paths.insert(normalized(child.path))
+            }
         }
         return paths
     }
 
     private func refreshDirectoryURLs() {
+        guard !isRefreshingVolumes else { return }
+        isRefreshingVolumes = true
         lastVolumeRefresh = Date()
-        let controller = FIFinderSyncController.default()
-        let wanted = desiredDirectoryURLs()
-        // Compare by normalized path, not by URL object, so the same volume
-        // reported with a trailing slash doesn't look like a change.
-        let current = Set(controller.directoryURLs.map { normalized($0.path) })
-        // Only reassign when it actually changed; re-registering for no reason
-        // makes Finder do work on every single right-click.
-        if current != wanted {
-            controller.directoryURLs = Set(wanted.map { URL(fileURLWithPath: $0) })
+
+        volumeScanQueue.async { [weak self] in
+            guard let self = self else { return }
+            let wanted = self.desiredDirectoryURLs()
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                defer { self.isRefreshingVolumes = false }
+                let controller = FIFinderSyncController.default()
+                // Compare by normalized path, not by URL object, so trailing
+                // slash differences do not trigger redundant re-registration.
+                let current = Set(controller.directoryURLs.map { self.normalized($0.path) })
+                if current != wanted {
+                    controller.directoryURLs = Set(wanted.map { URL(fileURLWithPath: $0) })
+                }
+            }
         }
     }
 
-    // Safety net for the mount notification that never arrived (drive was
-    // already plugged in before the extension was launched, or it was missed
-    // while the extension was asleep). Throttled so it's near-free per click.
+    // Safety net for newly created top-level folders or missed mount events.
+    // Runs asynchronously on volumeScanQueue so menu(for:) never blocks.
     private func refreshDirectoryURLsIfStale() {
-        guard Date().timeIntervalSince(lastVolumeRefresh) > 2 else { return }
+        guard Date().timeIntervalSince(lastVolumeRefresh) > 5 else { return }
         refreshDirectoryURLs()
     }
 
