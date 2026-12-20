@@ -1,7 +1,7 @@
 import Cocoa
 import FinderSync
 
-@objc(pathcopFinderSync)
+@objc(pathpFinderSync)
 class FinderSync: FIFinderSync {
 
     // Safety rails so a giant folder can't freeze Finder.
@@ -14,13 +14,17 @@ class FinderSync: FIFinderSync {
 
     private var prefs: (copyPath: Bool, copyTree: Bool, copyContents: Bool, copyFilename: Bool, filenameKeepExtension: Bool) {
         let fm = FileManager.default
-        var url = fm.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/pathcop/prefs.json")
+        let support = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        var url = support.appendingPathComponent("pathp/prefs.json")
         if !fm.fileExists(atPath: url.path) {
-            // Fall back to old CopyPath prefs during rename transition.
-            let old = fm.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/CopyPath/prefs.json")
-            if fm.fileExists(atPath: old.path) { url = old }
+            // Fall back to older pathcop or CopyPath prefs during rename transition.
+            let oldPathcop = support.appendingPathComponent("pathcop/prefs.json")
+            let oldCopyPath = support.appendingPathComponent("CopyPath/prefs.json")
+            if fm.fileExists(atPath: oldPathcop.path) {
+                url = oldPathcop
+            } else if fm.fileExists(atPath: oldCopyPath.path) {
+                url = oldCopyPath
+            }
         }
         if let data = try? Data(contentsOf: url),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Bool] {
@@ -72,7 +76,7 @@ class FinderSync: FIFinderSync {
     // volume root itself. Scanning runs off the main thread so a stalled
     // network share cannot hang Finder's right-click menu.
     private var volumeObservers: [NSObjectProtocol] = []
-    private let volumeScanQueue = DispatchQueue(label: "com.gefaass.pathcop.volume-scan", qos: .utility)
+    private let volumeScanQueue = DispatchQueue(label: "com.gefaass.pathp.volume-scan", qos: .utility)
     private var lastVolumeRefresh = Date.distantPast
     private var isRefreshingVolumes = false
 

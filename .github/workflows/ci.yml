@@ -30,6 +30,6 @@ jobs:
         run: ./build-split.sh
       - name: Verify signatures
         run: |
-          codesign -v --deep --strict pathcop.app
-          codesign -v --deep --strict pathcop-arm.app
-          codesign -v --deep --strict pathcop-intel.app
+          codesign -v --deep --strict pathp.app
+          codesign -v --deep --strict pathp-arm.app
+          codesign -v --deep --strict pathp-intel.app

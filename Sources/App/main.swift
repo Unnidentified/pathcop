@@ -5,7 +5,7 @@ import ServiceManagement
 // (No App Group cert on ad-hoc builds, so a world-readable prefs file it is.
 // The extension reads this fresh on every right-click, no IPC needed.)
 let prefsDir = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Application Support/pathcop", isDirectory: true)
+    .appendingPathComponent("Library/Application Support/pathp", isDirectory: true)
 let prefsURL = prefsDir.appendingPathComponent("prefs.json")
 
 struct Prefs: Codable {
@@ -17,19 +17,35 @@ struct Prefs: Codable {
 }
 
 func loadPrefs() -> Prefs {
-    // Migrate from old CopyPath location once.
-    let oldURL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/CopyPath/prefs.json")
-    if !FileManager.default.fileExists(atPath: prefsURL.path),
-       FileManager.default.fileExists(atPath: oldURL.path) {
-        try? FileManager.default.createDirectory(at: prefsDir, withIntermediateDirectories: true)
-        try? FileManager.default.copyItem(at: oldURL, to: prefsURL)
+    // Migrate from older pathcop or CopyPath locations once.
+    let fm = FileManager.default
+    let support = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+    if !fm.fileExists(atPath: prefsURL.path) {
+        for legacy in ["pathcop/prefs.json", "CopyPath/prefs.json"] {
+            let oldURL = support.appendingPathComponent(legacy)
+            if fm.fileExists(atPath: oldURL.path) {
+                try? fm.createDirectory(at: prefsDir, withIntermediateDirectories: true)
+                try? fm.copyItem(at: oldURL, to: prefsURL)
+                break
+            }
+        }
     }
     if let data = try? Data(contentsOf: prefsURL),
        let p = try? JSONDecoder().decode(Prefs.self, from: data) {
         return p
     }
     return Prefs()
+}
+
+func migrateLegacyUserDefaultsIfNeeded() {
+    let defaults = UserDefaults.standard
+    guard defaults.object(forKey: "adbpull.originPath") == nil,
+          let old = defaults.persistentDomain(forName: "com.gefaass.pathcop") else {
+        return
+    }
+    for (key, value) in old where key.hasPrefix("adbpull.") {
+        defaults.set(value, forKey: key)
+    }
 }
 
 func savePrefs(_ p: Prefs) {
@@ -44,7 +60,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var statusItem: NSStatusItem?
     let adbpullController = AdbPullWindowController()
     private var isShuttingDown = false
-    private let extID = "com.gefaass.pathcop.ext"
+    private let extID = "com.gefaass.pathp.ext"
 
     private func runTool(_ path: String, _ args: [String], wait: Bool = false) {
         let task = Process()
@@ -57,9 +73,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         buildMainMenu()
+        migrateLegacyUserDefaultsIfNeeded()
 
+        // Ensure migrated or default prefs exist at Library/Application Support/pathp/prefs.json.
+        let initialPrefs = loadPrefs()
         if !FileManager.default.fileExists(atPath: prefsURL.path) {
-            savePrefs(Prefs())
+            savePrefs(initialPrefs)
         }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -77,7 +96,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = statusItem?.button {
-            btn.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "pathcop")
+            btn.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "pathp")
         }
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: "adbpull", action: #selector(showAdbPullWindow), keyEquivalent: ""))
@@ -169,7 +188,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ext.identifier = NSUserInterfaceItemIdentifier("filenameKeepExtension")
         w.contentView?.addSubview(ext)
 
-        let hint = NSTextField(wrappingLabelWithString: "Right-click anywhere in Finder. Enable pathcop first under System Settings > General > Login Items & Extensions > Finder Extensions.")
+        let hint = NSTextField(wrappingLabelWithString: "Right-click anywhere in Finder. Enable pathp first under System Settings > General > Login Items & Extensions > Finder Extensions.")
         hint.frame = NSRect(x: 20, y: 55, width: 280, height: 80)
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
@@ -321,7 +340,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = "Transfer in progress"
-            alert.informativeText = "Quitting now will cancel the active Android transfer and stop pathcop. Source files on the phone remain untouched."
+            alert.informativeText = "Quitting now will cancel the active Android transfer and stop pathp. Source files on the phone remain untouched."
             alert.addButton(withTitle: "Cancel transfer and quit")
             alert.addButton(withTitle: "Keep running")
             alert.window.appearance = NSAppearance(named: .darkAqua)
