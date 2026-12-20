@@ -93,4 +93,4 @@ Login items are gated behind `#available(macOS 13.0, *)`:
 - macOS 13+: `SMAppService.mainApp.register()` / `unregister()` / `status`.
 - macOS 11 and 12: `LSSharedFileList` session login items.
 
-Closing the window hides it and sets activation policy to `.accessory` (removes the Dock icon while keeping the menu bar item alive).
+Closing the window hides it and sets activation policy to `.accessory` (removes the Dock icon while keeping the menu bar item and extension alive). Explicitly quitting runs `pluginkit -e ignore -i com.gefaass.pathcop.ext` and stops `pathext`, except during logout/reboot (`NSWorkspace.willPowerOffNotification`). Relaunching runs `pluginkit -e use -i com.gefaass.pathcop.ext`.

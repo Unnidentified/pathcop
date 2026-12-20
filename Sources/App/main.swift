@@ -42,6 +42,16 @@ func savePrefs(_ p: Prefs) {
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow?
     var statusItem: NSStatusItem?
+    private var isShuttingDown = false
+    private let extID = "com.gefaass.pathcop.ext"
+
+    private func runTool(_ path: String, _ args: [String], wait: Bool = false) {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: path)
+        task.arguments = args
+        try? task.run()
+        if wait { task.waitUntilExit() }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -50,10 +60,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             savePrefs(Prefs())
         }
 
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/pluginkit")
-        task.arguments = ["-e", "use", "-i", "com.gefaass.pathcop.ext"]
-        try? task.run()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willPowerOffNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.isShuttingDown = true
+        }
+
+        runTool("/usr/bin/pluginkit", ["-e", "use", "-i", extID])
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = statusItem?.button {
@@ -251,6 +265,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showWindow()
         return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Leave the extension enabled during logout/reboot. When the user
+        // explicitly quits pathcop, disable and stop the extension process so
+        // the Finder context menu disappears right away.
+        guard !isShuttingDown else { return }
+        runTool("/usr/bin/pluginkit", ["-e", "ignore", "-i", extID], wait: true)
+        runTool("/usr/bin/pkill", ["-x", "pathext"], wait: true)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
