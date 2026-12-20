@@ -15,7 +15,7 @@ enum AdbError: LocalizedError {
         case .noDeviceConnected:
             return "No Android device connected"
         case .deviceUnauthorized(let serial):
-            return "Device \(serial) is unauthorized. Unlock your phone and accept the USB debugging prompt."
+            return "Device \(serial) is unauthorized."
         case .deviceOffline(let serial):
             return "Device \(serial) is offline. Replug the USB cable and try again."
         case .commandFailed(let detail):
