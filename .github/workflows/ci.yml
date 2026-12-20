@@ -23,10 +23,12 @@ jobs:
           mkdir -p build
           swiftc -sdk "$SDK" -o build/run-tests Sources/App/AdbPull/CoreLogic.swift Tests/run-tests.swift
           ./build/run-tests
-          swiftc -sdk "$SDK" -parse-as-library -typecheck Sources/App/AdbPull/*.swift
+      - name: Build local bundle
+        run: ./build.sh
       - name: Build split bundles
         run: ./build-split.sh
       - name: Verify signatures
         run: |
+          codesign -v --deep --strict pathcop.app
           codesign -v --deep --strict pathcop-arm.app
           codesign -v --deep --strict pathcop-intel.app

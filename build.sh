@@ -1,22 +1,21 @@
 #!/bin/bash
-# Tiny FinderSync "Copy Path" builder. No Xcode required, just Command Line Tools.
+# Local unified pathcop + adbpull build (macOS 11.0+). No Xcode required.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_ID="com.gefaass.pathcop"
-EXT_ID="com.gefaass.pathcop.ext"
 SDK=$(xcrun --show-sdk-path 2>/dev/null || echo /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk)
-TARGET="arm64-apple-macos13.0"
+ARCH=$(uname -m)
+TARGET="${ARCH}-apple-macos11.0"
 
 rm -rf build pathcop.app
 mkdir -p build pathcop.app/Contents/MacOS pathcop.app/Contents/PlugIns
 
-echo "==> extension"
+echo "==> extension (${TARGET})"
 swiftc -target "$TARGET" -sdk "$SDK" -O -parse-as-library -module-name pathcopExtension \
   -emit-object -o build/FinderSync.o \
   Sources/Ext/FinderSync.swift
 
-clang -target arm64-apple-macos13.0 -isysroot "$SDK" -O2 -c \
+clang -target "$TARGET" -isysroot "$SDK" -O2 -c \
   -o build/extmain.o Sources/Ext/main.m
 
 swiftc -target "$TARGET" -sdk "$SDK" -O \
@@ -24,7 +23,7 @@ swiftc -target "$TARGET" -sdk "$SDK" -O \
   build/FinderSync.o build/extmain.o \
   -framework Cocoa -framework FinderSync
 
-echo "==> host app"
+echo "==> host app (${TARGET})"
 swiftc -target "$TARGET" -sdk "$SDK" -O -module-name pathcop \
   -o build/pathcop \
   Sources/App/main.swift \
@@ -44,6 +43,7 @@ cp PkgInfo pathcop.app/Contents/ 2>/dev/null || printf 'APPL????' > pathcop.app/
 
 codesign -s - -f --entitlements "$(pwd)/Resources/ext.entitlements" pathcop.app/Contents/PlugIns/pathcop.appex
 codesign -s - -f pathcop.app
+codesign -v --deep --strict pathcop.app
 
 du -sh pathcop.app
 echo "OK -> ./pathcop.app"

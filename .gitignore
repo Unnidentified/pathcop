@@ -8,4 +8,5 @@ CopyPath.app/
 dist/
 __pycache__/
 *.dmg
+SHA256SUMS.txt
 .DS_Store

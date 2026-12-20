@@ -55,6 +55,7 @@ build_one() {
 
   codesign -s - -f --entitlements "$(pwd)/Resources/ext.entitlements" "${OUT}/Contents/PlugIns/pathcop.appex"
   codesign -s - -f "${OUT}"
+  codesign -v --deep --strict "${OUT}"
 
   lipo -info "${OUT}/Contents/MacOS/pathcop" "${OUT}/Contents/PlugIns/pathcop.appex/Contents/MacOS/pathext"
   du -sh "${OUT}"

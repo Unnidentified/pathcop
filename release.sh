@@ -1,19 +1,18 @@
 #!/bin/bash
-# Build + package + publish pathcop. One command, no Xcode GUI.
+# Build + package + publish unified pathcop (includes adbpull). No Xcode GUI.
 #
-#   ./release.sh              build and package DMGs only
-#   ./release.sh --publish    also commit, tag, push, and create the GitHub release
+#   ./release.sh              build, test, package DMGs and SHA256SUMS.txt only
+#   ./release.sh --publish    also tag, push, and create the GitHub release
 #
-# Needs: Command Line Tools, and for --publish a working `gh auth login`.
+# Needs: Command Line Tools, Python 3, and for --publish a working `gh auth login`.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.3"
+VERSION="2.0"
 PUBLISH=0
 [ "${1:-}" = "--publish" ] && PUBLISH=1
 
-# The version lives in three places; a mismatch ships a DMG that lies about
-# what it is, so refuse to build until they agree.
+# The version lives in four places; refuse to build until they agree.
 echo "==> version check"
 for f in Sources/App/Info.plist Sources/Ext/Info.plist; do
   got=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$f")
@@ -28,11 +27,17 @@ if ! grep -q "releases/download/${VERSION}/" README.md; then
 fi
 echo "    ok, $VERSION"
 
+echo "==> checks"
+python3 scripts/check-style.py
+SDK=$(xcrun --show-sdk-path)
+mkdir -p build
+swiftc -sdk "$SDK" -o build/run-tests Sources/App/AdbPull/CoreLogic.swift Tests/run-tests.swift
+./build/run-tests
+
 echo "==> build (arm64 + x86_64)"
 ./build-split.sh
 
 # Package each app into a DMG with the usual drag-to-Applications target.
-# Hidden files (.DS_Store, stray xattrs) are excluded or Finder shows junk.
 package() {
   local app=$1 out=$2
   echo "==> dmg ${out}"
@@ -45,15 +50,17 @@ package() {
     -fs HFS+ -format UDZO -ov -quiet "${out}"
   rm -rf "${stage}"
   du -h "${out}"
-  # Unsigned-by-Apple apps must be Gatekeeper-stripped by the user; verify the
-  # ad-hoc signature survived packaging so the DMG isn't dead on arrival.
+
   local mnt
   mnt=$(mktemp -d)
   hdiutil attach "${out}" -mountpoint "${mnt}" -nobrowse -quiet
-  if codesign -v "${mnt}/pathcop.app" 2>/dev/null; then
+  if codesign -v --deep --strict "${mnt}/pathcop.app" 2>/dev/null; then
     echo "    signature ok"
   else
     echo "    WARNING: signature check failed" >&2
+    hdiutil detach "${mnt}" -quiet
+    rmdir "${mnt}"
+    exit 1
   fi
   lipo -info "${mnt}/pathcop.app/Contents/MacOS/pathcop"
   lipo -info "${mnt}/pathcop.app/Contents/PlugIns/pathcop.appex/Contents/MacOS/pathext"
@@ -61,11 +68,19 @@ package() {
   rmdir "${mnt}"
 }
 
-package pathcop-arm.app   "pathcop-${VERSION}-arm64.dmg"
-package pathcop-intel.app "pathcop-${VERSION}-intel.dmg"
+ARM_DMG="pathcop-${VERSION}-arm64.dmg"
+INTEL_DMG="pathcop-${VERSION}-intel.dmg"
+CHECKSUMS="SHA256SUMS.txt"
+
+package pathcop-arm.app   "${ARM_DMG}"
+package pathcop-intel.app "${INTEL_DMG}"
+
+echo "==> checksums (${CHECKSUMS})"
+shasum -a 256 "${ARM_DMG}" "${INTEL_DMG}" > "${CHECKSUMS}"
+cat "${CHECKSUMS}"
 
 echo "==> done"
-ls -lh "pathcop-${VERSION}-arm64.dmg" "pathcop-${VERSION}-intel.dmg"
+ls -lh "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}"
 
 if [ "$PUBLISH" -eq 0 ]; then
   cat <<EOF
@@ -74,19 +89,15 @@ Built only. To publish:
   ./release.sh --publish
 
 Or manually:
-  git add -A && git commit -m "menu inside external volumes, v${VERSION}"
-  git tag ${VERSION} && git push origin main --tags
+  git tag ${VERSION} && git push origin ${VERSION}
   gh release create ${VERSION} \\
-    "pathcop-${VERSION}-arm64.dmg" "pathcop-${VERSION}-intel.dmg" \\
+    "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \\
     --title "${VERSION}" --notes-file CHANGELOG-${VERSION}.md
 EOF
   exit 0
 fi
 
-echo "==> commit + tag"
-git add -A
-git commit -m "menu inside external volumes, v${VERSION}" || echo "    (nothing to commit)"
-# Re-tagging over an existing tag would silently ship the wrong commit.
+echo "==> tag"
 if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
   echo "    tag ${VERSION} already exists" >&2
   exit 1
@@ -96,9 +107,13 @@ git push origin main
 git push origin "${VERSION}"
 
 echo "==> github release"
+notes_flag="--generate-notes"
+if [ -f "CHANGELOG-${VERSION}.md" ]; then
+  notes_flag="--notes-file CHANGELOG-${VERSION}.md"
+fi
 gh release create "${VERSION}" \
-  "pathcop-${VERSION}-arm64.dmg" "pathcop-${VERSION}-intel.dmg" \
-  --title "${VERSION}" --notes-file "CHANGELOG-${VERSION}.md"
+  "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \
+  --title "${VERSION}" $notes_flag
 
 echo "==> released"
 gh release view "${VERSION}"
