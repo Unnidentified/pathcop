@@ -129,8 +129,10 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
     private let statusLabel: NSTextField
     private let outlineView: NSOutlineView
     private let upButton: NSButton
+    private let refreshButton: NSButton
     private let selectButton: NSButton
     private let onSelect: (String) -> Void
+    private var deviceUnavailable = false
 
     init(adbPath: String, serial: String, initialPath: String, onSelect: @escaping (String) -> Void) {
         self.adbPath = adbPath
@@ -166,6 +168,13 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
         pathLbl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         content.addSubview(pathLbl)
         self.pathLabel = pathLbl
+
+        let refresh = NSButton(title: "Refresh", target: nil, action: nil)
+        refresh.translatesAutoresizingMaskIntoConstraints = false
+        refresh.bezelStyle = .rounded
+        refresh.controlSize = .small
+        content.addSubview(refresh)
+        self.refreshButton = refresh
 
         let scroll = NSScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -228,8 +237,12 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
             up.topAnchor.constraint(equalTo: content.topAnchor, constant: 14),
             up.widthAnchor.constraint(equalToConstant: 48),
 
+            refresh.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            refresh.centerYAnchor.constraint(equalTo: up.centerYAnchor),
+            refresh.widthAnchor.constraint(equalToConstant: 64),
+
             pathLbl.leadingAnchor.constraint(equalTo: up.trailingAnchor, constant: 10),
-            pathLbl.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            pathLbl.trailingAnchor.constraint(equalTo: refresh.leadingAnchor, constant: -10),
             pathLbl.centerYAnchor.constraint(equalTo: up.centerYAnchor),
 
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
@@ -258,6 +271,8 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
 
         up.target = self
         up.action = #selector(goUp)
+        refresh.target = self
+        refresh.action = #selector(refreshListing)
         cancelBtn.target = self
         cancelBtn.action = #selector(cancelSheet)
         selBtn.target = self
@@ -321,13 +336,67 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
         loadRootDirectory(currentPath, allowFallbackToParent: false)
     }
 
-    private func loadRootDirectory(_ path: String, allowFallbackToParent: Bool) {
+    private func collectExpandedPaths() -> Set<String> {
+        var expanded: Set<String> = []
+        let rows = outlineView.numberOfRows
+        for row in 0..<rows {
+            guard let node = outlineView.item(atRow: row) as? RemoteNode,
+                  node.isDirectory,
+                  !node.isPlaceholder,
+                  outlineView.isItemExpanded(node) else { continue }
+            expanded.insert(node.fullPath)
+        }
+        return expanded
+    }
+
+    private func currentSelectedPath() -> String? {
+        let row = outlineView.selectedRow
+        guard row >= 0,
+              let node = outlineView.item(atRow: row) as? RemoteNode,
+              !node.isPlaceholder else { return nil }
+        return node.fullPath
+    }
+
+    private func deviceReadinessError(adbPath: String, serial: String) -> String? {
+        do {
+            let devs = try AdbClient.listDevices(adbPath: adbPath)
+            if let match = devs.first(where: { $0.serial == serial }) {
+                if match.isReady { return nil }
+                if match.state == "unauthorized" {
+                    return AdbError.deviceUnauthorized(serial).localizedDescription
+                }
+                if match.state == "offline" {
+                    return AdbError.deviceOffline(serial).localizedDescription
+                }
+                return "Device \(serial) is \(match.state)."
+            }
+            if let unauth = devs.first(where: { $0.state == "unauthorized" }) {
+                return AdbError.deviceUnauthorized(unauth.serial).localizedDescription
+            }
+            if let offline = devs.first(where: { $0.state == "offline" }) {
+                return AdbError.deviceOffline(offline.serial).localizedDescription
+            }
+            return AdbError.noDeviceConnected.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func loadRootDirectory(
+        _ path: String,
+        allowFallbackToParent: Bool,
+        checkDevice: Bool = false,
+        preserveExpanded: Set<String> = [],
+        preserveSelected: String? = nil
+    ) {
         let normalized = path.isEmpty ? "/" : path
         loadGeneration += 1
         let gen = loadGeneration
         currentPath = normalized
         pathLabel.stringValue = normalized
         upButton.isEnabled = (normalized != "/")
+        refreshButton.isEnabled = false
+        statusLabel.textColor = .secondaryLabelColor
         statusLabel.stringValue = "Loading..."
         rootNodes = []
         outlineView.reloadData()
@@ -336,6 +405,20 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
         let dev = serial
         let includeHidden = showHidden
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            if checkDevice, let errMsg = self?.deviceReadinessError(adbPath: adb, serial: dev) {
+                DispatchQueue.main.async {
+                    guard let self = self, self.loadGeneration == gen else { return }
+                    self.deviceUnavailable = true
+                    self.refreshButton.isEnabled = true
+                    self.selectButton.isEnabled = false
+                    self.upButton.isEnabled = false
+                    self.rootNodes = []
+                    self.outlineView.reloadData()
+                    self.statusLabel.textColor = .systemOrange
+                    self.statusLabel.stringValue = errMsg
+                }
+                return
+            }
             do {
                 let entries = try AdbClient.listRemoteEntries(
                     adbPath: adb,
@@ -345,30 +428,78 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
                 )
                 DispatchQueue.main.async {
                     guard let self = self, self.loadGeneration == gen else { return }
+                    self.deviceUnavailable = false
+                    self.refreshButton.isEnabled = true
+                    self.selectButton.isEnabled = true
+                    self.upButton.isEnabled = (normalized != "/")
                     self.rootNodes = self.makeNodes(from: entries, parentPath: normalized)
                     self.outlineView.reloadData()
+                    self.restoreTreeState(
+                        nodes: self.rootNodes,
+                        expandedPaths: preserveExpanded,
+                        selectedPath: preserveSelected,
+                        generation: gen
+                    )
                     self.updateSelectionStatus()
                 }
             } catch {
+                let devErr = self?.deviceReadinessError(adbPath: adb, serial: dev)
                 DispatchQueue.main.async {
                     guard let self = self, self.loadGeneration == gen else { return }
-                    if allowFallbackToParent && normalized != "/" {
+                    self.refreshButton.isEnabled = true
+                    if allowFallbackToParent && normalized != "/" && devErr == nil {
                         let parent = (normalized as NSString).deletingLastPathComponent
                         self.loadRootDirectory(parent.isEmpty ? "/storage/emulated/0" : parent, allowFallbackToParent: false)
                         return
                     }
+                    if let devErr = devErr {
+                        self.deviceUnavailable = true
+                        self.selectButton.isEnabled = false
+                        self.upButton.isEnabled = false
+                        self.statusLabel.textColor = .systemOrange
+                        self.statusLabel.stringValue = devErr
+                        return
+                    }
+                    self.statusLabel.textColor = .systemOrange
                     self.statusLabel.stringValue = error.localizedDescription
                 }
             }
         }
     }
 
-    private func loadChildren(for node: RemoteNode) {
+    private func restoreTreeState(
+        nodes: [RemoteNode],
+        expandedPaths: Set<String>,
+        selectedPath: String?,
+        generation gen: Int
+    ) {
+        if let target = selectedPath {
+            for node in nodes where node.fullPath == target {
+                let row = outlineView.row(forItem: node)
+                if row >= 0 {
+                    outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                }
+                break
+            }
+        }
+        guard !expandedPaths.isEmpty else { return }
+        for node in nodes where node.isDirectory && expandedPaths.contains(node.fullPath) {
+            loadChildren(for: node, expandAfterLoad: true, expandedPaths: expandedPaths, selectedPath: selectedPath, generation: gen)
+        }
+    }
+
+    private func loadChildren(
+        for node: RemoteNode,
+        expandAfterLoad: Bool = false,
+        expandedPaths: Set<String> = [],
+        selectedPath: String? = nil,
+        generation expectedGen: Int? = nil
+    ) {
         guard node.isDirectory, !node.isLoading else { return }
         node.isLoading = true
         node.children = [RemoteNode.placeholder("Loading...")]
 
-        let gen = loadGeneration
+        let gen = expectedGen ?? loadGeneration
         let adb = adbPath
         let dev = serial
         let targetPath = node.fullPath
@@ -385,13 +516,35 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
                 DispatchQueue.main.async {
                     guard let self = self, self.loadGeneration == gen else { return }
                     node.isLoading = false
-                    node.children = self.makeNodes(from: entries, parentPath: targetPath)
+                    let kids = self.makeNodes(from: entries, parentPath: targetPath)
+                    node.children = kids
                     self.outlineView.reloadItem(node, reloadChildren: true)
+                    if expandAfterLoad {
+                        self.outlineView.expandItem(node)
+                        self.restoreTreeState(
+                            nodes: kids,
+                            expandedPaths: expandedPaths,
+                            selectedPath: selectedPath,
+                            generation: gen
+                        )
+                    }
+                    self.updateSelectionStatus()
                 }
             } catch {
+                let devErr = self?.deviceReadinessError(adbPath: adb, serial: dev)
                 DispatchQueue.main.async {
                     guard let self = self, self.loadGeneration == gen else { return }
                     node.isLoading = false
+                    if let devErr = devErr {
+                        self.deviceUnavailable = true
+                        self.selectButton.isEnabled = false
+                        self.upButton.isEnabled = false
+                        self.rootNodes = []
+                        self.outlineView.reloadData()
+                        self.statusLabel.textColor = .systemOrange
+                        self.statusLabel.stringValue = devErr
+                        return
+                    }
                     node.children = [RemoteNode.placeholder("Unreadable folder")]
                     self.outlineView.reloadItem(node, reloadChildren: true)
                 }
@@ -400,6 +553,8 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
     }
 
     private func updateSelectionStatus() {
+        if deviceUnavailable { return }
+        statusLabel.textColor = .secondaryLabelColor
         let row = outlineView.selectedRow
         if row >= 0, let node = outlineView.item(atRow: row) as? RemoteNode, !node.isPlaceholder {
             if node.isDirectory {
@@ -416,9 +571,21 @@ final class RemoteBrowserSheet: NSObject, NSOutlineViewDataSource, NSOutlineView
         }
     }
 
+    @objc private func refreshListing() {
+        let expanded = collectExpandedPaths()
+        let selected = currentSelectedPath()
+        loadRootDirectory(
+            currentPath,
+            allowFallbackToParent: false,
+            checkDevice: true,
+            preserveExpanded: expanded,
+            preserveSelected: selected
+        )
+    }
+
     @objc private func goUp() {
         let parent = (currentPath as NSString).deletingLastPathComponent
-        loadRootDirectory(parent.isEmpty ? "/" : parent, allowFallbackToParent: false)
+        loadRootDirectory(parent.isEmpty ? "/" : parent, allowFallbackToParent: false, checkDevice: true)
     }
 
     @objc private func doubleClickedRow() {
