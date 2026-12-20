@@ -19,7 +19,7 @@
 5. Go to **System Settings > General > Login Items & Extensions > Finder Extensions** and toggle **pathcop** on.
 6. Relaunch Finder (or run `killall Finder`) if the menu does not appear immediately.
 
-Closing the settings window hides it and drops the Dock icon; `pathcop` stays running in the menu bar.
+Closing the settings window hides it and drops the Dock icon; `pathcop` stays running in the menu bar and the Finder menu stays active. Clicking **Quit pathcop** (or pressing `Cmd+Q`) disables and stops the Finder extension until you relaunch `pathcop`.
 
 ## Build from source
 
