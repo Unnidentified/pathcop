@@ -5,21 +5,21 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>pathcop</string>
+	<string>pathp</string>
 	<key>CFBundleExecutable</key>
 	<string>pathext</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.gefaass.pathcop.ext</string>
+	<string>com.gefaass.pathp.ext</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>pathcop</string>
+	<string>pathp</string>
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0</string>
+	<string>2.1</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>11.0</string>
 	<key>NSExtension</key>
@@ -29,7 +29,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.FinderSync</string>
 		<key>NSExtensionPrincipalClass</key>
-		<string>pathcopFinderSync</string>
+		<string>pathpFinderSync</string>
 	</dict>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>

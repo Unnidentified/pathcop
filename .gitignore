@@ -1,12 +1,13 @@
 build/
 build-arm64/
 build-x86_64/
+pathp.app/
+pathp-arm.app/
+pathp-intel.app/
 pathcop.app/
 pathcop-arm.app/
 pathcop-intel.app/
 CopyPath.app/
-dist/
-__pycache__/
 *.dmg
 SHA256SUMS.txt
 .DS_Store

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build + package + publish unified pathcop (includes adbpull). No Xcode GUI.
+# Build + package + publish unified pathp (pathcop + adbpull). No Xcode GUI.
 #
 #   ./release.sh              build, test, package DMGs and SHA256SUMS.txt only
 #   ./release.sh --publish    also tag, push, and create the GitHub release
@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="2.0"
+VERSION="2.1"
 PUBLISH=0
 [ "${1:-}" = "--publish" ] && PUBLISH=1
 
@@ -43,10 +43,10 @@ package() {
   echo "==> dmg ${out}"
   local stage
   stage=$(mktemp -d)
-  cp -R "${app}" "${stage}/pathcop.app"
+  cp -R "${app}" "${stage}/pathp.app"
   ln -s /Applications "${stage}/Applications"
   rm -f "${out}"
-  hdiutil create -volname "pathcop" -srcfolder "${stage}" \
+  hdiutil create -volname "pathp" -srcfolder "${stage}" \
     -fs HFS+ -format UDZO -ov -quiet "${out}"
   rm -rf "${stage}"
   du -h "${out}"
@@ -54,7 +54,7 @@ package() {
   local mnt
   mnt=$(mktemp -d)
   hdiutil attach "${out}" -mountpoint "${mnt}" -nobrowse -quiet
-  if codesign -v --deep --strict "${mnt}/pathcop.app" 2>/dev/null; then
+  if codesign -v --deep --strict "${mnt}/pathp.app" 2>/dev/null; then
     echo "    signature ok"
   else
     echo "    WARNING: signature check failed" >&2
@@ -62,24 +62,24 @@ package() {
     rmdir "${mnt}"
     exit 1
   fi
-  lipo -info "${mnt}/pathcop.app/Contents/MacOS/pathcop"
-  lipo -info "${mnt}/pathcop.app/Contents/PlugIns/pathcop.appex/Contents/MacOS/pathext"
+  lipo -info "${mnt}/pathp.app/Contents/MacOS/pathp"
+  lipo -info "${mnt}/pathp.app/Contents/PlugIns/pathp.appex/Contents/MacOS/pathext"
   hdiutil detach "${mnt}" -quiet
   rmdir "${mnt}"
 }
 
-ARM_DMG="pathcop-${VERSION}-arm64.dmg"
-INTEL_DMG="pathcop-${VERSION}-intel.dmg"
+ARM_DMG="pathp-${VERSION}-arm64.dmg"
+INTEL_DMG="pathp-${VERSION}-intel.dmg"
 CHECKSUMS="SHA256SUMS.txt"
 
-package pathcop-arm.app   "${ARM_DMG}"
-package pathcop-intel.app "${INTEL_DMG}"
+package pathp-arm.app   "${ARM_DMG}"
+package pathp-intel.app "${INTEL_DMG}"
 
 echo "==> checksums (${CHECKSUMS})"
 shasum -a 256 "${ARM_DMG}" "${INTEL_DMG}" > "${CHECKSUMS}"
 cat "${CHECKSUMS}"
 
-echo "==> homebrew cask preview (Unnidentified/homebrew-tap Casks/pathcop.rb)"
+echo "==> homebrew cask preview (Unnidentified/homebrew-tap Casks/pathp.rb)"
 ./scripts/render-cask.sh "${VERSION}"
 
 echo "==> done"

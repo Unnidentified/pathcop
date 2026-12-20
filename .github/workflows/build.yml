@@ -33,25 +33,25 @@ jobs:
             app=$1
             out=$2
             stage=$(mktemp -d)
-            cp -R "$app" "$stage/pathcop.app"
+            cp -R "$app" "$stage/pathp.app"
             ln -s /Applications "$stage/Applications"
             rm -f "$out"
-            hdiutil create -volname "pathcop" -srcfolder "$stage" \
+            hdiutil create -volname "pathp" -srcfolder "$stage" \
               -fs HFS+ -format UDZO -ov -quiet "$out"
             rm -rf "$stage"
           }
-          package pathcop-arm.app "pathcop-${version}-arm64.dmg"
-          package pathcop-intel.app "pathcop-${version}-intel.dmg"
-          shasum -a 256 "pathcop-${version}-arm64.dmg" "pathcop-${version}-intel.dmg" > SHA256SUMS.txt
+          package pathp-arm.app "pathp-${version}-arm64.dmg"
+          package pathp-intel.app "pathp-${version}-intel.dmg"
+          shasum -a 256 "pathp-${version}-arm64.dmg" "pathp-${version}-intel.dmg" > SHA256SUMS.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          ls -lh "pathcop-${version}-arm64.dmg" "pathcop-${version}-intel.dmg" SHA256SUMS.txt
+          ls -lh "pathp-${version}-arm64.dmg" "pathp-${version}-intel.dmg" SHA256SUMS.txt
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: pathcop-${{ steps.build.outputs.version }}
+          name: pathp-${{ steps.build.outputs.version }}
           path: |
-            pathcop-${{ steps.build.outputs.version }}-arm64.dmg
-            pathcop-${{ steps.build.outputs.version }}-intel.dmg
+            pathp-${{ steps.build.outputs.version }}-arm64.dmg
+            pathp-${{ steps.build.outputs.version }}-intel.dmg
             SHA256SUMS.txt
       - name: Publish release
         if: inputs.release
@@ -64,8 +64,8 @@ jobs:
             notes_flag="--notes-file CHANGELOG-${v}.md"
           fi
           gh release create "$v" \
-            "pathcop-${v}-arm64.dmg" \
-            "pathcop-${v}-intel.dmg" \
+            "pathp-${v}-arm64.dmg" \
+            "pathp-${v}-intel.dmg" \
             SHA256SUMS.txt \
             --title "$v" \
             $notes_flag
