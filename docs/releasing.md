@@ -39,7 +39,7 @@ codesign -v --deep --strict pathp.app pathp-arm.app pathp-intel.app
 ### Option 1: Local (`release.sh`)
 
 ```bash
-./release.sh            # check, test, build DMGs + SHA256SUMS.txt, preview Homebrew cask
+./release.sh            # check, test, build DMGs + sha256sums.txt, preview Homebrew cask
 ./release.sh --publish  # also tag, push, and create the GitHub Release
 ```
 
@@ -48,11 +48,11 @@ codesign -v --deep --strict pathp.app pathp-arm.app pathp-intel.app
 1. Merge the version bump to `main` first.
 2. Open **Actions > Build** on GitHub.
 3. Tick `release` and run the workflow on `main`.
-4. It runs checks and tests, builds both DMGs and `SHA256SUMS.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using the matching section in `docs/changelog.md` via `scripts/extract-changelog.py`.
+4. It runs checks and tests, builds both DMGs and `sha256sums.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using the matching section in `docs/changelog.md` via `scripts/extract-changelog.py`.
 
 ## Updating the Homebrew tap
 
-After publishing the GitHub Release, update `Casks/pathp.rb` in `Unnidentified/homebrew-tap` with the exact SHA-256 hashes from `SHA256SUMS.txt`:
+After publishing the GitHub Release, update `Casks/pathp.rb` in `Unnidentified/homebrew-tap` with the exact SHA-256 hashes from `sha256sums.txt`:
 
 ```bash
 ./scripts/render-cask.sh > ../homebrew-tap/Casks/pathp.rb

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build + package + publish unified pathp (pathcop + adbpull). No Xcode GUI.
 #
-#   ./release.sh              build, test, package DMGs and SHA256SUMS.txt only
+#   ./release.sh              build, test, package DMGs and sha256sums.txt only
 #   ./release.sh --publish    also tag, push, and create the GitHub release
 #
 # Needs: Command Line Tools, Python 3, and for --publish a working `gh auth login`.
@@ -70,7 +70,7 @@ package() {
 
 ARM_DMG="pathp-${VERSION}-arm64.dmg"
 INTEL_DMG="pathp-${VERSION}-intel.dmg"
-CHECKSUMS="SHA256SUMS.txt"
+CHECKSUMS="sha256sums.txt"
 
 package pathp-arm.app   "${ARM_DMG}"
 package pathp-intel.app "${INTEL_DMG}"

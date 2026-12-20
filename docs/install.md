@@ -38,7 +38,7 @@ brew install --cask adbpull
 1. Download the matching installer from [Releases](https://github.com/Unnidentified/pathp/releases/latest):
    - Apple Silicon: `pathp-2.2-arm64.dmg`
    - Intel: `pathp-2.2-intel.dmg`
-   - Checksums: `SHA256SUMS.txt`
+   - Checksums: `sha256sums.txt`
 2. Open the DMG and drag `pathp.app` to `/Applications`.
 3. Strip the quarantine attribute (the app is ad-hoc signed, not notarized with a paid Apple Developer account):
    ```bash
@@ -77,7 +77,7 @@ killall Finder
 
 ### GitHub Actions
 
-Fork the repo, open the **Actions** tab, and run the **Build** workflow. Leave `release` unticked to download DMGs and `SHA256SUMS.txt` as artifacts, or tick `release` to publish a GitHub Release on your fork.
+Fork the repo, open the **Actions** tab, and run the **Build** workflow. Leave `release` unticked to download DMGs and `sha256sums.txt` as artifacts, or tick `release` to publish a GitHub Release on your fork.
 
 ## Uninstall
 
