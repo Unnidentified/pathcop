@@ -5,6 +5,7 @@ private enum AdbPullPrefKey {
     static let origin = "adbpull.originPath"
     static let destination = "adbpull.destinationPath"
     static let preserveTimestamps = "adbpull.preserveTimestamps"
+    static let maintainFolderStructure = "adbpull.maintainFolderStructure"
     static let skipNomedia = "adbpull.skipNomedia"
     static let verifySha256 = "adbpull.verifySha256"
 }
@@ -719,6 +720,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     private var chooseButton: NSButton!
 
     private var preserveCheck: NSButton!
+    private var maintainStructureCheck: NSButton!
     private var skipNomediaCheck: NSButton!
     private var verifyCheck: NSButton!
 
@@ -735,7 +737,12 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     private var isRunning = false
     private let tracker = ProcessTracker()
 
-    private let idleHintText = "Pulls folder contents without nesting, or a single file directly into destination. Source files on the phone are never modified or deleted."
+    private let flatHintText = "Pulls folder contents without nesting, or a single file directly into destination. Source files on the phone are never modified or deleted."
+    private let nestedHintText = "Keeps the origin folder inside destination when copying a folder, or places a single file directly. Source files on the phone are never modified or deleted."
+
+    private var currentIdleHintText: String {
+        (maintainStructureCheck?.state == .on) ? nestedHintText : flatHintText
+    }
 
     var isWindowVisible: Bool {
         window?.isVisible == true
@@ -799,12 +806,13 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
             AdbPullPrefKey.origin: "/storage/emulated/0",
             AdbPullPrefKey.destination: "",
             AdbPullPrefKey.preserveTimestamps: true,
+            AdbPullPrefKey.maintainFolderStructure: false,
             AdbPullPrefKey.skipNomedia: true,
             AdbPullPrefKey.verifySha256: true
         ])
 
         let w = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 412),
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 434),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -819,11 +827,11 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
 
         let header = NSTextField(labelWithString: "Android transfer")
         header.font = .boldSystemFont(ofSize: 13)
-        header.frame = NSRect(x: 20, y: 374, width: 220, height: 18)
+        header.frame = NSRect(x: 20, y: 396, width: 220, height: 18)
         cv.addSubview(header)
 
         let refresh = NSButton(title: "Refresh", target: self, action: #selector(refreshDevices))
-        refresh.frame = NSRect(x: 254, y: 371, width: 66, height: 22)
+        refresh.frame = NSRect(x: 254, y: 393, width: 66, height: 22)
         refresh.bezelStyle = .rounded
         refresh.controlSize = .small
         cv.addSubview(refresh)
@@ -833,11 +841,11 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         devLbl.font = .systemFont(ofSize: 11)
         devLbl.textColor = .secondaryLabelColor
         devLbl.lineBreakMode = .byTruncatingTail
-        devLbl.frame = NSRect(x: 20, y: 357, width: 300, height: 15)
+        devLbl.frame = NSRect(x: 20, y: 379, width: 300, height: 15)
         cv.addSubview(devLbl)
         self.deviceLabel = devLbl
 
-        let devPop = NSPopUpButton(frame: NSRect(x: 18, y: 352, width: 304, height: 22), pullsDown: false)
+        let devPop = NSPopUpButton(frame: NSRect(x: 18, y: 374, width: 304, height: 22), pullsDown: false)
         devPop.controlSize = .small
         devPop.font = .systemFont(ofSize: 11)
         devPop.target = self
@@ -849,10 +857,10 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         let origTitle = NSTextField(labelWithString: "Origin (Android)")
         origTitle.font = .systemFont(ofSize: 11)
         origTitle.textColor = .secondaryLabelColor
-        origTitle.frame = NSRect(x: 20, y: 328, width: 300, height: 15)
+        origTitle.frame = NSRect(x: 20, y: 350, width: 300, height: 15)
         cv.addSubview(origTitle)
 
-        let origField = NSTextField(frame: NSRect(x: 20, y: 298, width: 220, height: 22))
+        let origField = NSTextField(frame: NSRect(x: 20, y: 320, width: 220, height: 22))
         origField.font = .systemFont(ofSize: 12)
         origField.placeholderString = "/storage/emulated/0/Documents/..."
         origField.stringValue = defaults.string(forKey: AdbPullPrefKey.origin) ?? "/storage/emulated/0"
@@ -861,7 +869,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         self.originField = origField
 
         let browse = NSButton(title: "Browse...", target: self, action: #selector(browseOrigin))
-        browse.frame = NSRect(x: 246, y: 297, width: 74, height: 24)
+        browse.frame = NSRect(x: 246, y: 319, width: 74, height: 24)
         browse.bezelStyle = .rounded
         browse.controlSize = .small
         cv.addSubview(browse)
@@ -870,10 +878,10 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         let destTitle = NSTextField(labelWithString: "Destination (Mac or drive)")
         destTitle.font = .systemFont(ofSize: 11)
         destTitle.textColor = .secondaryLabelColor
-        destTitle.frame = NSRect(x: 20, y: 272, width: 300, height: 15)
+        destTitle.frame = NSRect(x: 20, y: 294, width: 300, height: 15)
         cv.addSubview(destTitle)
 
-        let dstField = NSTextField(frame: NSRect(x: 20, y: 246, width: 220, height: 22))
+        let dstField = NSTextField(frame: NSRect(x: 20, y: 268, width: 220, height: 22))
         dstField.font = .systemFont(ofSize: 12)
         dstField.placeholderString = "/Volumes/..."
         dstField.stringValue = defaults.string(forKey: AdbPullPrefKey.destination) ?? ""
@@ -882,17 +890,23 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         self.destField = dstField
 
         let choose = NSButton(title: "Choose...", target: self, action: #selector(chooseDestination))
-        choose.frame = NSRect(x: 246, y: 245, width: 74, height: 24)
+        choose.frame = NSRect(x: 246, y: 267, width: 74, height: 24)
         choose.bezelStyle = .rounded
         choose.controlSize = .small
         cv.addSubview(choose)
         self.chooseButton = choose
 
         let preserve = NSButton(checkboxWithTitle: "Preserve timestamps (adb pull -a)", target: self, action: #selector(saveOptions))
-        preserve.frame = NSRect(x: 20, y: 210, width: 300, height: 20)
+        preserve.frame = NSRect(x: 20, y: 232, width: 300, height: 20)
         preserve.state = defaults.bool(forKey: AdbPullPrefKey.preserveTimestamps) ? .on : .off
         cv.addSubview(preserve)
         self.preserveCheck = preserve
+
+        let maintain = NSButton(checkboxWithTitle: "Maintain folder-structure", target: self, action: #selector(maintainStructureChanged))
+        maintain.frame = NSRect(x: 20, y: 210, width: 300, height: 20)
+        maintain.state = defaults.bool(forKey: AdbPullPrefKey.maintainFolderStructure) ? .on : .off
+        cv.addSubview(maintain)
+        self.maintainStructureCheck = maintain
 
         let skipNm = NSButton(checkboxWithTitle: "Skip .nomedia", target: self, action: #selector(saveOptions))
         skipNm.frame = NSRect(x: 20, y: 188, width: 300, height: 20)
@@ -916,7 +930,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         cv.addSubview(bar)
         self.progressBar = bar
 
-        let status = NSTextField(wrappingLabelWithString: idleHintText)
+        let status = NSTextField(wrappingLabelWithString: currentIdleHintText)
         status.frame = NSRect(x: 20, y: 56, width: 300, height: 74)
         status.font = .systemFont(ofSize: 11)
         status.textColor = .secondaryLabelColor
@@ -966,7 +980,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         isRunning = false
         progressBar.stopAnimation(nil)
         progressBar.isHidden = true
-        setStatus(idleHintText, isError: false)
+        setStatus(currentIdleHintText, isError: false)
         devices = []
         selectedSerial = nil
         updateControls()
@@ -974,11 +988,19 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         onWindowStateChanged?()
     }
 
+    @objc private func maintainStructureChanged() {
+        saveOptions()
+        if !isRunning && (statusLabel.stringValue == flatHintText || statusLabel.stringValue == nestedHintText) {
+            setStatus(currentIdleHintText, isError: false)
+        }
+    }
+
     @objc private func saveOptions() {
         let defaults = UserDefaults.standard
         defaults.set(originField.stringValue, forKey: AdbPullPrefKey.origin)
         defaults.set(destField.stringValue, forKey: AdbPullPrefKey.destination)
         defaults.set(preserveCheck.state == .on, forKey: AdbPullPrefKey.preserveTimestamps)
+        defaults.set(maintainStructureCheck.state == .on, forKey: AdbPullPrefKey.maintainFolderStructure)
         defaults.set(skipNomediaCheck.state == .on, forKey: AdbPullPrefKey.skipNomedia)
         defaults.set(verifyCheck.state == .on, forKey: AdbPullPrefKey.verifySha256)
     }
@@ -1081,6 +1103,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         browseButton.isEnabled = !isRunning && hasDevice
         chooseButton.isEnabled = !isRunning
         preserveCheck.isEnabled = !isRunning
+        maintainStructureCheck.isEnabled = !isRunning
         skipNomediaCheck.isEnabled = !isRunning
         verifyCheck.isEnabled = !isRunning
         refreshButton.isEnabled = !isRunning
@@ -1145,6 +1168,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         saveOptions()
         let options = TransferOptions(
             preserveTimestamps: preserveCheck.state == .on,
+            maintainFolderStructure: maintainStructureCheck.state == .on,
             skipNomedia: skipNomediaCheck.state == .on,
             verifySha256: verifyCheck.state == .on
         )

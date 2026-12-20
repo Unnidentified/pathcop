@@ -270,6 +270,31 @@ enum CoreLogic {
         return name == ".nomedia"
     }
 
+    static func resolveEffectiveDestination(
+        destinationPath: String,
+        originPath: String,
+        isSingleFile: Bool,
+        maintainFolderStructure: Bool
+    ) -> String {
+        let cleanDest = destinationPath.hasSuffix("/") && destinationPath.count > 1
+            ? String(destinationPath.dropLast())
+            : destinationPath
+        guard maintainFolderStructure, !isSingleFile else {
+            return cleanDest
+        }
+        let cleanOrigin = originPath.hasSuffix("/") && originPath.count > 1
+            ? String(originPath.dropLast())
+            : originPath
+        let folderName = (cleanOrigin as NSString).lastPathComponent
+        guard !folderName.isEmpty, folderName != "/", folderName != "." else {
+            return cleanDest
+        }
+        if cleanDest == "/" {
+            return "/\(folderName)"
+        }
+        return "\(cleanDest)/\(folderName)"
+    }
+
     static func planPullTasks(files: [RemoteFile], directories: [String], skipNomedia: Bool) -> PullPlan {
         var dirChildrenDirs: [String: Set<String>] = ["" : []]
         var dirChildrenFiles: [String: Set<String>] = ["" : []]

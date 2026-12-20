@@ -138,12 +138,70 @@ func testParseRemoteEntriesAndPathKind() {
     expect(CoreLogic.parseSingleSha256("\(hash)  /storage/emulated/0/ports.zip\n") == hash, "parseSingleSha256 failed")
 }
 
+func testEffectiveDestinationAndStructure() {
+    // Folder pull with maintainFolderStructure disabled keeps flat destination.
+    let flat = CoreLogic.resolveEffectiveDestination(
+        destinationPath: "/Volumes/Drive/backup/",
+        originPath: "/storage/emulated/0/Music/newones/",
+        isSingleFile: false,
+        maintainFolderStructure: false
+    )
+    expect(flat == "/Volumes/Drive/backup", "flat dest mismatch: \(flat)")
+
+    // Folder pull with maintainFolderStructure enabled keeps the origin folder inside destination.
+    let nested = CoreLogic.resolveEffectiveDestination(
+        destinationPath: "/Volumes/Drive/backup/",
+        originPath: "/storage/emulated/0/Music/newones/",
+        isSingleFile: false,
+        maintainFolderStructure: true
+    )
+    expect(nested == "/Volumes/Drive/backup/newones", "nested dest mismatch: \(nested)")
+
+    // Single file pull always lands directly inside destination.
+    let single = CoreLogic.resolveEffectiveDestination(
+        destinationPath: "/Volumes/Drive/backup",
+        originPath: "/storage/emulated/0/ports.zip",
+        isSingleFile: true,
+        maintainFolderStructure: true
+    )
+    expect(single == "/Volumes/Drive/backup", "single file dest mismatch: \(single)")
+
+    // Origin root "/" does not append an empty component.
+    let rootOrigin = CoreLogic.resolveEffectiveDestination(
+        destinationPath: "/Volumes/Drive/backup",
+        originPath: "/",
+        isSingleFile: false,
+        maintainFolderStructure: true
+    )
+    expect(rootOrigin == "/Volumes/Drive/backup", "root origin dest mismatch: \(rootOrigin)")
+
+    // Nested folder with skipNomedia + verification path alignment against effective destination.
+    let files = [
+        RemoteFile(relPath: "sub/.nomedia", sizeBytes: 0),
+        RemoteFile(relPath: "sub/track.flac", sizeBytes: 512),
+        RemoteFile(relPath: "cover.jpg", sizeBytes: 64)
+    ]
+    let plan = CoreLogic.planPullTasks(files: files, directories: ["sub"], skipNomedia: true)
+    expect(plan.skippedNomediaCount == 1, "expected 1 skipped .nomedia in nested plan")
+    expect(plan.dirsToCreate == ["sub"], "expected sub created under effective destination")
+    expect(plan.tasks.contains(PullTask(remoteRelPath: "cover.jpg", destSubdirRelPath: "", isDirectory: false)), "missing cover.jpg task")
+    expect(plan.tasks.contains(PullTask(remoteRelPath: "sub/track.flac", destSubdirRelPath: "sub", isDirectory: false)), "missing sub/track.flac task")
+
+    let h1 = String(repeating: "1", count: 64)
+    let h2 = String(repeating: "2", count: 64)
+    let src = CoreLogic.parseSha256Manifest("\(h1)  ./cover.jpg\n\(h2)  ./sub/track.flac\n")
+    let dst = CoreLogic.parseSha256Manifest("\(h1)  ./cover.jpg\n\(h2)  ./sub/track.flac\n")
+    let report = CoreLogic.compareHashManifests(source: src, destination: dst, expectedPaths: ["cover.jpg", "sub/track.flac"])
+    expect(report.isClean && report.matched == 2, "verification paths mismatch for maintained structure")
+}
+
 @main
 enum TestRunner {
     static func main() {
         testParseAdbDevices()
         testNtfsScanner()
         testPullPlannerNoNestingAndSkipNomedia()
+        testEffectiveDestinationAndStructure()
         testSha256ManifestAndNfcComparison()
         testShellQuoteAndFormatting()
         testParseRemoteEntriesAndPathKind()

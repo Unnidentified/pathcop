@@ -2,6 +2,7 @@ import Foundation
 
 struct TransferOptions {
     let preserveTimestamps: Bool
+    let maintainFolderStructure: Bool
     let skipNomedia: Bool
     let verifySha256: Bool
 }
@@ -149,9 +150,16 @@ final class TransferEngine {
         let cleanOrigin = originPath.hasSuffix("/") && originPath.count > 1
             ? String(originPath.dropLast())
             : originPath
-        let cleanDest = destinationPath.hasSuffix("/") && destinationPath.count > 1
-            ? String(destinationPath.dropLast())
-            : destinationPath
+        let cleanDest = CoreLogic.resolveEffectiveDestination(
+            destinationPath: destinationPath,
+            originPath: cleanOrigin,
+            isSingleFile: preflight.isSingleFile,
+            maintainFolderStructure: options.maintainFolderStructure
+        )
+
+        if !fm.fileExists(atPath: cleanDest) {
+            try fm.createDirectory(atPath: cleanDest, withIntermediateDirectories: true, attributes: nil)
+        }
 
         for relDir in preflight.plan.dirsToCreate {
             let fullDir = "\(cleanDest)/\(relDir)"
