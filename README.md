@@ -46,6 +46,7 @@ brew install --cask android-platform-tools
 | [docs/limitations.md](docs/limitations.md) | Known caveats for FinderSync, external volumes, and `adb` transfers |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Fixing Gatekeeper, Finder extension, and Android `adb` issues |
 | [docs/releasing.md](docs/releasing.md) | Versioning, DMGs, checksums, and updating the Homebrew tap |
+| [docs/changelog.md](docs/changelog.md) | Release history (newest first) |
 | [docs/handoff.md](docs/handoff.md) | Maintainer runbook and hard constraints |
 
 ### License

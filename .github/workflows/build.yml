@@ -59,13 +59,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${{ steps.build.outputs.version }}"
-          notes_flag="--generate-notes"
-          if [ -f "CHANGELOG-${v}.md" ]; then
-            notes_flag="--notes-file CHANGELOG-${v}.md"
+          notes_file=$(mktemp)
+          if python3 scripts/extract-changelog.py "$v" > "$notes_file" 2>/dev/null; then
+            gh release create "$v" \
+              "pathp-${v}-arm64.dmg" \
+              "pathp-${v}-intel.dmg" \
+              SHA256SUMS.txt \
+              --title "$v" \
+              --notes-file "$notes_file"
+          else
+            gh release create "$v" \
+              "pathp-${v}-arm64.dmg" \
+              "pathp-${v}-intel.dmg" \
+              SHA256SUMS.txt \
+              --title "$v" \
+              --generate-notes
           fi
-          gh release create "$v" \
-            "pathp-${v}-arm64.dmg" \
-            "pathp-${v}-intel.dmg" \
-            SHA256SUMS.txt \
-            --title "$v" \
-            $notes_flag
+          rm -f "$notes_file"
