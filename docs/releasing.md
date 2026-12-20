@@ -23,11 +23,15 @@ Also add `CHANGELOG-<version>.md` at the repo root with short plain release note
 ## Checks before releasing
 
 ```bash
-bash -n build.sh build-split.sh release.sh
+bash -n build.sh build-split.sh release.sh scripts/render-cask.sh
 python3 scripts/check-style.py
+SDK=$(xcrun --show-sdk-path)
+mkdir -p build
+swiftc -sdk "$SDK" -o build/run-tests Sources/App/AdbPull/CoreLogic.swift Tests/run-tests.swift
+./build/run-tests
+./build.sh
 ./build-split.sh
-codesign -v --deep --strict pathcop-arm.app
-codesign -v --deep --strict pathcop-intel.app
+codesign -v --deep --strict pathcop.app pathcop-arm.app pathcop-intel.app
 ```
 
 ## Publishing
@@ -35,13 +39,24 @@ codesign -v --deep --strict pathcop-intel.app
 ### Option 1: Local (`release.sh`)
 
 ```bash
-./release.sh            # build and package DMGs only, verify signatures & lipo
-./release.sh --publish  # also commit, tag, push, and create the GitHub Release
+./release.sh            # check, test, build DMGs + SHA256SUMS.txt, preview Homebrew cask
+./release.sh --publish  # also tag, push, and create the GitHub Release
 ```
 
 ### Option 2: Build workflow
 
-1. Tag or bump the version on `main` first.
+1. Merge the version bump to `main` first.
 2. Open **Actions > Build** on GitHub.
 3. Tick `release` and run the workflow on `main`.
-4. It builds both DMGs on `macos-latest`, uploads artifacts, and publishes the GitHub Release using `CHANGELOG-<version>.md` if present.
+4. It runs checks and tests, builds both DMGs and `SHA256SUMS.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using `CHANGELOG-<version>.md` if present.
+
+## Updating the Homebrew tap
+
+After publishing the GitHub Release, update `Casks/pathcop.rb` in `Unnidentified/homebrew-tap` with the exact SHA-256 hashes from `SHA256SUMS.txt`:
+
+```bash
+./scripts/render-cask.sh > ../homebrew-tap/Casks/pathcop.rb
+brew style ../homebrew-tap/Casks/pathcop.rb
+```
+
+Commit and push `Casks/pathcop.rb` in `Unnidentified/homebrew-tap`, then run `brew audit --cask Unnidentified/tap/pathcop` to verify download URLs and checksums against the live release.
