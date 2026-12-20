@@ -74,13 +74,15 @@ Renders an ASCII/box-drawing tree for directories (directories first, then files
 
 Finder only invokes a `FIFinderSync` extension for paths under its registered `directoryURLs`. Registering `/` only covers the startup disk; external drives mounted under `/Volumes/` are separate filesystem roots.
 
-`FinderSync` registers `/` plus every URL returned by `FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [])`, normalized to strip trailing slashes so comparisons do not trigger redundant re-registration. It subscribes to:
+Putting a volume root directly into `directoryURLs` causes macOS Finder to replace that drive's sidebar icon with `pathcop`'s app icon (`FB16171915`, confirmed on macOS 27.3 where both `template_*` sidebar chunks in `AppIcon.icns` and extension-level icon keys are ignored).
+
+To keep external drive icons native, `FinderSync` registers `/` synchronously and then scans every non-root mounted volume (skipping `/System/Volumes/*`) on a dedicated background `DispatchQueue` (`com.gefaass.pathcop.volume-scan`). For each volume, it registers its top-level non-hidden, non-symlink subdirectories instead of the volume root itself. It subscribes to:
 
 - `NSWorkspace.didMountNotification`
 - `NSWorkspace.didUnmountNotification`
 - `NSWorkspace.didRenameVolumeNotification`
 
-It also runs a throttled refresh (`refreshDirectoryURLsIfStale`, 2-second cooldown) on `menu(for:)` as a fallback for missed notifications. No per-volume `stat()` or symlink resolution runs on the right-click path, so a stalled network share cannot hang Finder.
+It also triggers an async throttled refresh (`refreshDirectoryURLsIfStale`, 5-second cooldown) from `menu(for:)` so newly created top-level folders or missed mount events are picked up without blocking the right-click menu.
 
 ## Host app bootstrap and login items
 
