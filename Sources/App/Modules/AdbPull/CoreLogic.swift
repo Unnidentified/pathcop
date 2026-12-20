@@ -16,6 +16,13 @@ struct AdbDevice: Equatable {
         }
         return serial
     }
+
+    var shortName: String {
+        if let model = model, !model.isEmpty {
+            return model
+        }
+        return serial
+    }
 }
 
 struct RemoteFile: Equatable {

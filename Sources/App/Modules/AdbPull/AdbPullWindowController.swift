@@ -881,7 +881,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
             devicePopup.isHidden = true
             deviceLabel.isHidden = false
             deviceLabel.textColor = .secondaryLabelColor
-            deviceLabel.stringValue = "Connected: \(ready[0].displayName)"
+            deviceLabel.stringValue = "Connected: \(ready[0].shortName)"
         } else {
             deviceLabel.isHidden = true
             devicePopup.isHidden = false
