@@ -1,16 +1,14 @@
-# <img src="assets/icon.png" width="85" height="85" align="absmiddle" alt="pathcop icon" /> pathcop
+# <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/final/icon_dark_slate_minimal_1024.png" /><img src="assets/icons/final/icon_light_slate_screen_1024.png" width="85" height="85" align="absmiddle" alt="pathp icon" /></picture> pathp
 
-[![Build](https://github.com/Unnidentified/pathcop/actions/workflows/build.yml/badge.svg)](https://github.com/Unnidentified/pathcop/actions/workflows/build.yml)
-[![CI](https://github.com/Unnidentified/pathcop/actions/workflows/ci.yml/badge.svg)](https://github.com/Unnidentified/pathcop/actions/workflows/ci.yml)
+[![Build](https://github.com/Unnidentified/pathp/actions/workflows/build.yml/badge.svg)](https://github.com/Unnidentified/pathp/actions/workflows/build.yml)
+[![CI](https://github.com/Unnidentified/pathp/actions/workflows/ci.yml/badge.svg)](https://github.com/Unnidentified/pathp/actions/workflows/ci.yml)
 
-Minimal native macOS utility combining two tools in one menu bar app with separate windows:
+**pathp** ("path, paste": copy from a place, place in another) is a minimal native macOS utility combining two tools inside one menu bar app with separate windows:
 
 - **pathcop**: adds four Finder right-click actions (**Copy Path**, **Copy Tree**, **Copy Contents**, **Copy Filename**) across your startup disk, Desktop, and external drives (`/Volumes/`), with multi-selection support.
 - **adbpull**: pulls folders or files from a connected Android device over `adb` with a Finder-style expandable list browser, free-space and NTFS filename checks, and optional SHA-256 verification (parallel on Android, sequential single-stream on destination).
 
-Both tools open from the menu bar icon (`adbpull`, `pathcop`, `Quit both`). Closing either window keeps the app, the other window, and any active Android transfer running.
-
-> Pending renames: both the repository name (`pathcop`) and the `.app` bundle name (`pathcop.app` / `pathcop-arm.app` / `pathcop-intel.app`) are kept as-is for now and are pending a unified rename.
+Both tools open from the menu bar icon (`adbpull`, `pathcop`, `Quit both`). Closing either window keeps the app, the other window, and any active Android transfer running. The bundled Bauhaus app icon switches automatically between Dark and Light mode (with an `Auto` / `Dark` / `Light` toggle in settings).
 
 Minimum requirements: macOS 11.0+ on Apple Silicon (`arm64`) or Intel (`x86_64`). `adbpull` requires local `adb` (`android-platform-tools`).
 
@@ -18,7 +16,7 @@ Minimum requirements: macOS 11.0+ on Apple Silicon (`arm64`) or Intel (`x86_64`)
 
 ```bash
 brew tap Unnidentified/tap
-brew install --cask pathcop
+brew install --cask pathp
 ```
 
 If you use the bundled `adbpull` window and do not have `adb` installed yet:
@@ -29,25 +27,26 @@ brew install --cask android-platform-tools
 
 ### Install from DMG
 
-1. Download [pathcop-2.0-arm64.dmg](https://github.com/Unnidentified/pathcop/releases/download/2.0/pathcop-2.0-arm64.dmg) (Apple Silicon) or [pathcop-2.0-intel.dmg](https://github.com/Unnidentified/pathcop/releases/download/2.0/pathcop-2.0-intel.dmg) (Intel) from [Releases](https://github.com/Unnidentified/pathcop/releases/latest).
-2. Drag `pathcop.app` to `/Applications`.
+1. Download [pathp-2.1-arm64.dmg](https://github.com/Unnidentified/pathp/releases/download/2.1/pathp-2.1-arm64.dmg) (Apple Silicon) or [pathp-2.1-intel.dmg](https://github.com/Unnidentified/pathp/releases/download/2.1/pathp-2.1-intel.dmg) (Intel) from [Releases](https://github.com/Unnidentified/pathp/releases/latest).
+2. Drag `pathp.app` to `/Applications`.
 3. Strip quarantine (ad-hoc signed, not Apple notarized):
    ```bash
-   xattr -cr /Applications/pathcop.app
+   xattr -cr /Applications/pathp.app
    ```
-4. Launch `pathcop` once.
-5. For Finder context menus, enable **pathcop** under **System Settings > General > Login Items & Extensions > Finder Extensions**, then relaunch Finder (`killall Finder`).
+4. Launch `pathp` once.
+5. For Finder context menus, enable **pathp** under **System Settings > General > Login Items & Extensions > Finder Extensions**, then relaunch Finder (`killall Finder`).
 
 ### Docs
 
 | Doc | Contents |
 |---|---|
 | [docs/install.md](docs/install.md) | Homebrew, DMG install, building from source, and uninstall |
-| [docs/architecture.md](docs/architecture.md) | Unified host app, FinderSync extension, `adbpull` engine, and SHA-256 verification |
+| [docs/architecture.md](docs/architecture.md) | Unified host app, FinderSync extension, `adbpull` engine, adaptive app icon, and SHA-256 verification |
+| [docs/icons.md](docs/icons.md) | Bauhaus dark and light icon design, palette, full exploration archive, and generator scripts |
 | [docs/limitations.md](docs/limitations.md) | Known caveats for FinderSync, external volumes, and `adb` transfers |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Fixing Gatekeeper, Finder extension, and Android `adb` issues |
 | [docs/releasing.md](docs/releasing.md) | Versioning, DMGs, checksums, and updating the Homebrew tap |
-| [docs/handoff.md](docs/handoff.md) | Maintainer runbook, rules, and pending renames |
+| [docs/handoff.md](docs/handoff.md) | Maintainer runbook and hard constraints |
 
 ### License
 

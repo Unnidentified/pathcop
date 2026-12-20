@@ -10,4 +10,5 @@ pathcop-intel.app/
 CopyPath.app/
 *.dmg
 SHA256SUMS.txt
+__pycache__/
 .DS_Store

@@ -31,7 +31,7 @@ swiftc -sdk "$SDK" -o build/run-tests Sources/App/AdbPull/CoreLogic.swift Tests/
 ./build/run-tests
 ./build.sh
 ./build-split.sh
-codesign -v --deep --strict pathcop.app pathcop-arm.app pathcop-intel.app
+codesign -v --deep --strict pathp.app pathp-arm.app pathp-intel.app
 ```
 
 ## Publishing
@@ -52,11 +52,11 @@ codesign -v --deep --strict pathcop.app pathcop-arm.app pathcop-intel.app
 
 ## Updating the Homebrew tap
 
-After publishing the GitHub Release, update `Casks/pathcop.rb` in `Unnidentified/homebrew-tap` with the exact SHA-256 hashes from `SHA256SUMS.txt`:
+After publishing the GitHub Release, update `Casks/pathp.rb` in `Unnidentified/homebrew-tap` with the exact SHA-256 hashes from `SHA256SUMS.txt`:
 
 ```bash
-./scripts/render-cask.sh > ../homebrew-tap/Casks/pathcop.rb
-brew style ../homebrew-tap/Casks/pathcop.rb
+./scripts/render-cask.sh > ../homebrew-tap/Casks/pathp.rb
+brew style ../homebrew-tap/Casks/pathp.rb
 ```
 
-Commit and push `Casks/pathcop.rb` in `Unnidentified/homebrew-tap`, then run `brew audit --cask Unnidentified/tap/pathcop` to verify download URLs and checksums against the live release.
+Commit and push `Casks/pathp.rb` in `Unnidentified/homebrew-tap`, then run `brew audit --cask Unnidentified/tap/pathp` to verify download URLs and checksums against the live release.
