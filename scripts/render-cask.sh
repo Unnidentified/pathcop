@@ -1,5 +1,5 @@
 #!/bin/bash
-# Render Casks/pathp.rb for Unnidentified/homebrew-tap from SHA256SUMS.txt
+# Render Casks/pathp.rb for Unnidentified/homebrew-tap from sha256sums.txt
 # or explicit arguments:
 #   ./scripts/render-cask.sh [version] [arm64-sha256] [intel-sha256]
 set -euo pipefail
@@ -10,12 +10,12 @@ ARM_SHA="${2:-}"
 INTEL_SHA="${3:-}"
 
 if [ -z "${ARM_SHA}" ] || [ -z "${INTEL_SHA}" ]; then
-  if [ ! -f SHA256SUMS.txt ]; then
-    echo "SHA256SUMS.txt not found. Run ./release.sh first or pass version, arm64 sha, and intel sha." >&2
+  if [ ! -f sha256sums.txt ]; then
+    echo "sha256sums.txt not found. Run ./release.sh first or pass version, arm64 sha, and intel sha." >&2
     exit 1
   fi
-  ARM_SHA=$(awk -v f="pathp-${VERSION}-arm64.dmg" '$2 == f { print $1 }' SHA256SUMS.txt)
-  INTEL_SHA=$(awk -v f="pathp-${VERSION}-intel.dmg" '$2 == f { print $1 }' SHA256SUMS.txt)
+  ARM_SHA=$(awk -v f="pathp-${VERSION}-arm64.dmg" '$2 == f { print $1 }' sha256sums.txt)
+  INTEL_SHA=$(awk -v f="pathp-${VERSION}-intel.dmg" '$2 == f { print $1 }' sha256sums.txt)
 fi
 
 if [ -z "${ARM_SHA}" ] || [ -z "${INTEL_SHA}" ]; then

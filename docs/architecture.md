@@ -21,11 +21,11 @@
 | `Resources/AppIcon*.icns` & `Resources/Assets.car` | Icons | Dark default (`AppIcon.icns`, `AppIconDark.icns`), Light (`AppIconLight.icns`), and compiled Light+Dark asset catalog (`Assets.car`) |
 | `Resources/ext.entitlements` | Sandbox | App Sandbox + read-only user-selected files + `/` and `/Volumes/` exceptions |
 | `Tests/run-tests.swift` | Tests | Standalone offline Swift unit tests for `CoreLogic.swift` |
-| `scripts/render-cask.sh` | Packaging | Renders `Casks/pathp.rb` for `Unnidentified/homebrew-tap` from `SHA256SUMS.txt` |
+| `scripts/render-cask.sh` | Packaging | Renders `Casks/pathp.rb` for `Unnidentified/homebrew-tap` from `sha256sums.txt` |
 | `scripts/extract-changelog.py` | Release | Extracts the matching version section from `docs/changelog.md` |
 | `build.sh` | Build | Single host-arch local build targeting `macOS 11.0+` (`pathp.app`) |
 | `build-split.sh` | Build | Split `arm64` and `x86_64` builds targeting `macOS 11.0+` |
-| `release.sh` | Release | Version checks, style check, unit tests, split builds, DMG packaging, `SHA256SUMS.txt`, optional publish |
+| `release.sh` | Release | Version checks, style check, unit tests, split builds, DMG packaging, `sha256sums.txt`, optional publish |
 
 ## Process and window lifecycle
 
