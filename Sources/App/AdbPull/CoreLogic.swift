@@ -1,0 +1,447 @@
+import Foundation
+
+struct AdbDevice: Equatable {
+    let serial: String
+    let state: String
+    let model: String?
+    let product: String?
+
+    var isReady: Bool {
+        state == "device"
+    }
+
+    var displayName: String {
+        if let model = model, !model.isEmpty {
+            return "\(model) (\(serial))"
+        }
+        return serial
+    }
+}
+
+struct RemoteFile: Equatable {
+    let relPath: String
+    let sizeBytes: Int64
+}
+
+struct RemoteEntry: Equatable {
+    let name: String
+    let isDirectory: Bool
+    let sizeBytes: Int64
+}
+
+enum RemotePathKind: Equatable {
+    case directory
+    case file(sizeBytes: Int64)
+    case missing
+}
+
+struct NtfsIssue: Equatable {
+    let relPath: String
+    let reasons: [String]
+}
+
+struct PullTask: Equatable {
+    let remoteRelPath: String
+    let destSubdirRelPath: String
+    let isDirectory: Bool
+}
+
+struct PullPlan: Equatable {
+    let tasks: [PullTask]
+    let dirsToCreate: [String]
+    let skippedNomediaCount: Int
+}
+
+struct ParsedManifest: Equatable {
+    let hashes: [String: String]
+    let malformedLines: Int
+    let duplicatePaths: [String]
+}
+
+struct VerificationReport: Equatable {
+    let totalExpected: Int
+    let matched: Int
+    let missing: [String]
+    let extra: [String]
+    let mismatched: [String]
+    let sourceMalformed: Int
+    let destMalformed: Int
+
+    var isClean: Bool {
+        missing.isEmpty && extra.isEmpty && mismatched.isEmpty
+            && sourceMalformed == 0 && destMalformed == 0
+            && matched == totalExpected
+    }
+
+    var summaryLine: String {
+        if isClean {
+            return "Verified \(matched)/\(totalExpected) SHA-256 matched (0 missing, 0 extra, 0 mismatched)."
+        }
+        var parts: [String] = ["\(matched)/\(totalExpected) matched"]
+        if !missing.isEmpty { parts.append("\(missing.count) missing") }
+        if !extra.isEmpty { parts.append("\(extra.count) extra") }
+        if !mismatched.isEmpty { parts.append("\(mismatched.count) mismatched") }
+        if sourceMalformed > 0 || destMalformed > 0 {
+            parts.append("\(sourceMalformed + destMalformed) malformed hash lines")
+        }
+        return "Verification failed: " + parts.joined(separator: ", ") + "."
+    }
+}
+
+enum CoreLogic {
+    static let ntfsIllegalCharacters = CharacterSet(charactersIn: "<>:\"\\|?*")
+
+    static func shellQuote(_ value: String) -> String {
+        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    static func normalizeRelativePath(_ raw: String) -> String {
+        var cleaned = raw.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+        while cleaned.hasPrefix("./") {
+            cleaned.removeFirst(2)
+        }
+        while cleaned.hasPrefix("/") {
+            cleaned.removeFirst()
+        }
+        while cleaned.count > 1 && cleaned.hasSuffix("/") {
+            cleaned.removeLast()
+        }
+        return cleaned.precomposedStringWithCanonicalMapping
+    }
+
+    static func parseAdbDevices(_ output: String) -> [AdbDevice] {
+        var result: [AdbDevice] = []
+        for rawLine in output.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix("List of devices") || line.hasPrefix("*") {
+                continue
+            }
+            let parts = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            guard parts.count >= 2 else { continue }
+            let serial = parts[0]
+            let state = parts[1]
+            var model: String?
+            var product: String?
+            for token in parts.dropFirst(2) {
+                if token.hasPrefix("model:") {
+                    model = String(token.dropFirst("model:".count)).replacingOccurrences(of: "_", with: " ")
+                } else if token.hasPrefix("product:") {
+                    product = String(token.dropFirst("product:".count))
+                }
+            }
+            result.append(AdbDevice(serial: serial, state: state, model: model, product: product))
+        }
+        return result
+    }
+
+    static func parseRemoteFiles(_ output: String) -> [RemoteFile] {
+        var files: [RemoteFile] = []
+        for rawLine in output.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+            if line.isEmpty { continue }
+            guard let spaceIdx = line.firstIndex(of: " ") else { continue }
+            let sizeStr = String(line[..<spaceIdx])
+            guard let size = Int64(sizeStr) else { continue }
+            let pathStart = line.index(after: spaceIdx)
+            let rawPath = String(line[pathStart...])
+            let rel = normalizeRelativePath(rawPath)
+            if rel.isEmpty || rel == "." { continue }
+            files.append(RemoteFile(relPath: rel, sizeBytes: size))
+        }
+        return files
+    }
+
+    static func parseRemoteDirectories(_ output: String) -> [String] {
+        var dirs: [String] = []
+        for rawLine in output.components(separatedBy: "\n") {
+            let rel = normalizeRelativePath(rawLine)
+            if rel.isEmpty || rel == "." { continue }
+            dirs.append(rel)
+        }
+        return dirs
+    }
+
+    static func parseRemoteEntries(_ output: String, includeHidden: Bool = false) -> [RemoteEntry] {
+        var entries: [RemoteEntry] = []
+        var seen: Set<String> = []
+        for rawLine in output.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+            if line.isEmpty { continue }
+            let parts = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count == 3 else { continue }
+            let typeStr = String(parts[0]).trimmingCharacters(in: .whitespaces)
+            let size = Int64(String(parts[1]).trimmingCharacters(in: .whitespaces)) ?? 0
+            var name = String(parts[2])
+            if name.hasPrefix("./") {
+                name.removeFirst(2)
+            }
+            if name.isEmpty || name == "." || name == ".." { continue }
+            if !includeHidden && name.hasPrefix(".") { continue }
+            if seen.contains(name) { continue }
+            seen.insert(name)
+
+            let isDir = (typeStr == "directory")
+            entries.append(RemoteEntry(name: name, isDirectory: isDir, sizeBytes: isDir ? 0 : size))
+        }
+        return entries.sorted { lhs, rhs in
+            if lhs.isDirectory != rhs.isDirectory {
+                return lhs.isDirectory
+            }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+    }
+
+    static func parseRemotePathKind(_ output: String) -> RemotePathKind {
+        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed == "DIR" {
+            return .directory
+        }
+        if trimmed.hasPrefix("FILE ") {
+            let sizePart = trimmed.dropFirst("FILE ".count).trimmingCharacters(in: .whitespaces)
+            if let size = Int64(sizePart) {
+                return .file(sizeBytes: size)
+            }
+            return .file(sizeBytes: 0)
+        }
+        return .missing
+    }
+
+    static func parseSingleSha256(_ output: String) -> String? {
+        for rawLine in output.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+            guard line.count >= 64 else { continue }
+            let hashEnd = line.index(line.startIndex, offsetBy: 64)
+            let hashPart = String(line[..<hashEnd]).lowercased()
+            if isHex64(hashPart) {
+                return hashPart
+            }
+        }
+        return nil
+    }
+
+    static func scanNtfsIssues(relPaths: [String]) -> [NtfsIssue] {
+        var seen: Set<String> = []
+        var issues: [NtfsIssue] = []
+
+        for raw in relPaths {
+            let rel = normalizeRelativePath(raw)
+            if rel.isEmpty || seen.contains(rel) { continue }
+            seen.insert(rel)
+
+            var reasons: [String] = []
+            let components = rel.split(separator: "/").map(String.init)
+            var hasIllegal = false
+            var hasTrailingDot = false
+            var hasTrailingSpace = false
+
+            for comp in components {
+                if comp.rangeOfCharacter(from: ntfsIllegalCharacters) != nil {
+                    hasIllegal = true
+                }
+                if comp.hasSuffix(".") && comp != "." && comp != ".." {
+                    hasTrailingDot = true
+                }
+                if comp.hasSuffix(" ") {
+                    hasTrailingSpace = true
+                }
+            }
+
+            if hasIllegal { reasons.append("illegal NTFS character") }
+            if hasTrailingDot { reasons.append("trailing dot") }
+            if hasTrailingSpace { reasons.append("trailing space") }
+
+            if !reasons.isEmpty {
+                issues.append(NtfsIssue(relPath: rel, reasons: reasons))
+            }
+        }
+
+        return issues.sorted { $0.relPath < $1.relPath }
+    }
+
+    static func isNomediaPath(_ relPath: String) -> Bool {
+        let name = (relPath as NSString).lastPathComponent
+        return name == ".nomedia"
+    }
+
+    static func planPullTasks(files: [RemoteFile], directories: [String], skipNomedia: Bool) -> PullPlan {
+        var dirChildrenDirs: [String: Set<String>] = ["" : []]
+        var dirChildrenFiles: [String: Set<String>] = ["" : []]
+        var dirsWithNomedia: Set<String> = []
+        var skippedNomediaCount = 0
+
+        func registerDir(_ dirPath: String) {
+            if dirPath.isEmpty { return }
+            let parts = dirPath.split(separator: "/").map(String.init)
+            var parent = ""
+            for part in parts {
+                let current = parent.isEmpty ? part : "\(parent)/\(part)"
+                dirChildrenDirs[parent, default: []].insert(current)
+                if dirChildrenDirs[current] == nil {
+                    dirChildrenDirs[current] = []
+                }
+                parent = current
+            }
+        }
+
+        for dir in directories {
+            registerDir(normalizeRelativePath(dir))
+        }
+
+        for file in files {
+            let rel = normalizeRelativePath(file.relPath)
+            let ns = rel as NSString
+            let parent = ns.deletingLastPathComponent
+            let cleanParent = (parent == "." || parent == "/") ? "" : parent
+            if !cleanParent.isEmpty {
+                registerDir(cleanParent)
+            }
+            if skipNomedia && isNomediaPath(rel) {
+                skippedNomediaCount += 1
+                if !cleanParent.isEmpty {
+                    let parts = cleanParent.split(separator: "/").map(String.init)
+                    var acc = ""
+                    for part in parts {
+                        acc = acc.isEmpty ? part : "\(acc)/\(part)"
+                        dirsWithNomedia.insert(acc)
+                    }
+                }
+                continue
+            }
+            dirChildrenFiles[cleanParent, default: []].insert(rel)
+        }
+
+        var tasks: [PullTask] = []
+        var dirsToCreate: [String] = []
+
+        func walk(parent: String) {
+            let childFiles = (dirChildrenFiles[parent] ?? []).sorted()
+            for fileRel in childFiles {
+                tasks.append(PullTask(remoteRelPath: fileRel, destSubdirRelPath: parent, isDirectory: false))
+            }
+
+            let childDirs = (dirChildrenDirs[parent] ?? []).sorted()
+            for dirRel in childDirs {
+                if skipNomedia && dirsWithNomedia.contains(dirRel) {
+                    dirsToCreate.append(dirRel)
+                    walk(parent: dirRel)
+                } else {
+                    tasks.append(PullTask(remoteRelPath: dirRel, destSubdirRelPath: parent, isDirectory: true))
+                }
+            }
+        }
+
+        walk(parent: "")
+        return PullPlan(tasks: tasks, dirsToCreate: dirsToCreate, skippedNomediaCount: skippedNomediaCount)
+    }
+
+    static func parseSha256Manifest(_ text: String) -> ParsedManifest {
+        var hashes: [String: String] = [:]
+        var malformed = 0
+        var duplicates: [String] = []
+
+        for rawLine in text.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+            if line.isEmpty { continue }
+            guard line.count > 66 else {
+                malformed += 1
+                continue
+            }
+            let hashEnd = line.index(line.startIndex, offsetBy: 64)
+            let hashPart = String(line[..<hashEnd]).lowercased()
+            let sepEnd = line.index(hashEnd, offsetBy: 2)
+            let sepPart = String(line[hashEnd..<sepEnd])
+
+            guard sepPart == "  " || sepPart == " *", isHex64(hashPart) else {
+                malformed += 1
+                continue
+            }
+            let rawPath = String(line[sepEnd...])
+            let normPath = normalizeRelativePath(rawPath)
+            if normPath.isEmpty {
+                malformed += 1
+                continue
+            }
+            if hashes[normPath] != nil {
+                duplicates.append(normPath)
+            }
+            hashes[normPath] = hashPart
+        }
+
+        return ParsedManifest(hashes: hashes, malformedLines: malformed, duplicatePaths: duplicates)
+    }
+
+    private static func isHex64(_ value: String) -> Bool {
+        guard value.count == 64 else { return false }
+        for scalar in value.unicodeScalars {
+            let v = scalar.value
+            let isDigit = (v >= 48 && v <= 57)
+            let isLowerHex = (v >= 97 && v <= 102)
+            if !isDigit && !isLowerHex {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func compareHashManifests(
+        source: ParsedManifest,
+        destination: ParsedManifest,
+        expectedPaths: Set<String>? = nil
+    ) -> VerificationReport {
+        let srcMap = source.hashes
+        let dstMap = destination.hashes
+
+        let srcKeys = Set(srcMap.keys)
+        let dstKeys = Set(dstMap.keys)
+
+        let missing = srcKeys.subtracting(dstKeys).sorted()
+        let extra: [String]
+        if let expected = expectedPaths {
+            extra = dstKeys.subtracting(expected).sorted()
+        } else {
+            extra = dstKeys.subtracting(srcKeys).sorted()
+        }
+
+        let common = srcKeys.intersection(dstKeys).sorted()
+        var mismatched: [String] = []
+        var matched = 0
+        for path in common {
+            if srcMap[path] == dstMap[path] {
+                matched += 1
+            } else {
+                mismatched.append(path)
+            }
+        }
+
+        return VerificationReport(
+            totalExpected: srcKeys.count,
+            matched: matched,
+            missing: missing,
+            extra: extra,
+            mismatched: mismatched,
+            sourceMalformed: source.malformedLines,
+            destMalformed: destination.malformedLines
+        )
+    }
+
+    static func formatBytes(_ bytes: Int64) -> String {
+        let b = Double(max(bytes, 0))
+        if b < 1024 { return "\(max(bytes, 0)) B" }
+        let kb = b / 1024.0
+        if kb < 1024 { return String(format: "%.1f KB", kb) }
+        let mb = kb / 1024.0
+        if mb < 1024 { return String(format: "%.1f MB", mb) }
+        let gb = mb / 1024.0
+        return String(format: "%.2f GB", gb)
+    }
+
+    static func formatSpeed(_ bytesPerSecond: Double) -> String {
+        if bytesPerSecond <= 0 { return "0 MB/s" }
+        let mb = bytesPerSecond / (1024.0 * 1024.0)
+        if mb < 1.0 {
+            let kb = bytesPerSecond / 1024.0
+            return String(format: "%.0f KB/s", kb)
+        }
+        return String(format: "%.1f MB/s", mb)
+    }
+}

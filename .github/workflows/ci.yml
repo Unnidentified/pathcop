@@ -17,6 +17,13 @@ jobs:
           bash -n release.sh
       - name: Style check
         run: python3 scripts/check-style.py
+      - name: Unit tests
+        run: |
+          SDK=$(xcrun --show-sdk-path)
+          mkdir -p build
+          swiftc -sdk "$SDK" -o build/run-tests Sources/App/AdbPull/CoreLogic.swift Tests/run-tests.swift
+          ./build/run-tests
+          swiftc -sdk "$SDK" -parse-as-library -typecheck Sources/App/AdbPull/*.swift
       - name: Build split bundles
         run: ./build-split.sh
       - name: Verify signatures
