@@ -14,7 +14,7 @@ Built directly with `swiftc` and `clang`, no Xcode project and no third-party de
 
 ## Current state
 
-- Version `2.1` (`CFBundleVersion` `6`), macOS `11.0+` on both `arm64` and `x86_64`.
+- Version `2.2` (`CFBundleVersion` `7`), macOS `11.0+` on both `arm64` and `x86_64`.
 - Renamed cleanly from `pathcop` to `pathp` (`pathp.app`, `pathp-arm.app`, `pathp-intel.app`, `com.gefaass.pathp`, `com.gefaass.pathp.ext`, Homebrew cask `Unnidentified/tap/pathp`), with automatic migration from legacy `pathcop/prefs.json` and `com.gefaass.pathcop` `adbpull.*` defaults.
 - Adaptive dark (`04 Slate Minimal`) and light (`08 03 slate screen`) Bauhaus app icons bundled in `Resources/` (`AppIcon.icns`, `AppIconDark.icns`, `AppIconLight.icns`, `Assets.car`) with automatic macOS theme switching, Dock dark-icon preservation, and a standalone `Theme` window (`Auto` / `Dark` / `Light`).
 - Full technical detail lives in [architecture.md](architecture.md). Other docs: [icons.md](icons.md), [install.md](install.md), [limitations.md](limitations.md), [troubleshooting.md](troubleshooting.md), [releasing.md](releasing.md), [changelog.md](changelog.md).

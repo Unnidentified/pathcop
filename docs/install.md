@@ -36,8 +36,8 @@ brew install --cask adbpull
 ## Install from DMG
 
 1. Download the matching installer from [Releases](https://github.com/Unnidentified/pathp/releases/latest):
-   - Apple Silicon: `pathp-2.1-arm64.dmg`
-   - Intel: `pathp-2.1-intel.dmg`
+   - Apple Silicon: `pathp-2.2-arm64.dmg`
+   - Intel: `pathp-2.2-intel.dmg`
    - Checksums: `SHA256SUMS.txt`
 2. Open the DMG and drag `pathp.app` to `/Applications`.
 3. Strip the quarantine attribute (the app is ad-hoc signed, not notarized with a paid Apple Developer account):
