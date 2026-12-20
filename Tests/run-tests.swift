@@ -1,0 +1,155 @@
+import Foundation
+
+var failures = 0
+
+func expect(_ condition: Bool, _ message: String, file: String = #file, line: Int = #line) {
+    if !condition {
+        fputs("FAIL (\(file):\(line)): \(message)\n", stderr)
+        failures += 1
+    }
+}
+
+func testParseAdbDevices() {
+    let raw = """
+    * daemon not running; starting now at tcp:5037
+    * daemon started successfully
+    List of devices attached
+    3B15BK01ARM00000       device usb:18874368X product:CPH2747 model:CPH2747 device:OP611FL1 transport_id:3
+    emulator-5554          unauthorized transport_id:4
+    ABC123                 offline
+    """
+    let devs = CoreLogic.parseAdbDevices(raw)
+    expect(devs.count == 3, "expected 3 devices, got \(devs.count)")
+    expect(devs[0].serial == "3B15BK01ARM00000" && devs[0].isReady && devs[0].model == "CPH2747", "first device parse failed")
+    expect(devs[0].displayName == "CPH2747 (3B15BK01ARM00000)", "displayName mismatch")
+    expect(devs[1].state == "unauthorized" && !devs[1].isReady, "unauthorized parse failed")
+    expect(devs[2].state == "offline" && !devs[2].isReady, "offline parse failed")
+}
+
+func testNtfsScanner() {
+    let paths = [
+        "DataBackup/DataBackup.apk",
+        "music/Tintin Soundtrack/mp3./01 Main Theme.mp3",
+        "music/Tintin Soundtrack/mp3.",
+        "notes/bad:name?.txt",
+        "notes/trailing space ",
+        "clean/file.zip"
+    ]
+    let issues = CoreLogic.scanNtfsIssues(relPaths: paths)
+    expect(issues.count == 4, "expected 4 NTFS issues, got \(issues.count): \(issues)")
+    expect(issues.contains { $0.relPath == "music/Tintin Soundtrack/mp3." && $0.reasons == ["trailing dot"] }, "missing trailing dot issue")
+    expect(issues.contains { $0.relPath == "notes/bad:name?.txt" && $0.reasons == ["illegal NTFS character"] }, "missing illegal char issue")
+    expect(issues.contains { $0.relPath == "notes/trailing space " && $0.reasons == ["trailing space"] }, "missing trailing space issue")
+}
+
+func testPullPlannerNoNestingAndSkipNomedia() {
+    let files = [
+        RemoteFile(relPath: ".nomedia", sizeBytes: 44),
+        RemoteFile(relPath: "ports.zip", sizeBytes: 1000),
+        RemoteFile(relPath: "DataBackup/apps/a.tar", sizeBytes: 5000),
+        RemoteFile(relPath: "music/.nomedia", sizeBytes: 0),
+        RemoteFile(relPath: "music/track.flac", sizeBytes: 200),
+        RemoteFile(relPath: "music/album/01.mp3", sizeBytes: 300),
+        RemoteFile(relPath: "undervolt/uv.txt", sizeBytes: 12)
+    ]
+    let dirs = ["DataBackup", "DataBackup/apps", "music", "music/album", "undervolt"]
+
+    let skipPlan = CoreLogic.planPullTasks(files: files, directories: dirs, skipNomedia: true)
+    expect(skipPlan.skippedNomediaCount == 2, "expected 2 skipped .nomedia, got \(skipPlan.skippedNomediaCount)")
+    expect(skipPlan.dirsToCreate == ["music"], "expected music dir created for split, got \(skipPlan.dirsToCreate)")
+    // DataBackup and undervolt stay single whole-directory pulls; music is split cleanly.
+    expect(skipPlan.tasks.contains(PullTask(remoteRelPath: "DataBackup", destSubdirRelPath: "", isDirectory: true)), "DataBackup should stay whole")
+    expect(skipPlan.tasks.contains(PullTask(remoteRelPath: "undervolt", destSubdirRelPath: "", isDirectory: true)), "undervolt should stay whole")
+    expect(skipPlan.tasks.contains(PullTask(remoteRelPath: "ports.zip", destSubdirRelPath: "", isDirectory: false)), "ports.zip missing")
+    expect(skipPlan.tasks.contains(PullTask(remoteRelPath: "music/track.flac", destSubdirRelPath: "music", isDirectory: false)), "music/track.flac missing")
+    expect(skipPlan.tasks.contains(PullTask(remoteRelPath: "music/album", destSubdirRelPath: "music", isDirectory: true)), "music/album should stay whole")
+    expect(!skipPlan.tasks.contains { $0.remoteRelPath.contains(".nomedia") }, "plan should not contain .nomedia")
+
+    let keepPlan = CoreLogic.planPullTasks(files: files, directories: dirs, skipNomedia: false)
+    expect(keepPlan.skippedNomediaCount == 0, "expected 0 skipped when skipNomedia is false")
+    expect(keepPlan.tasks.contains(PullTask(remoteRelPath: ".nomedia", destSubdirRelPath: "", isDirectory: false)), ".nomedia should be included")
+    expect(keepPlan.tasks.contains(PullTask(remoteRelPath: "music", destSubdirRelPath: "", isDirectory: true)), "music should stay whole when keeping .nomedia")
+}
+
+func testSha256ManifestAndNfcComparison() {
+    let h1 = String(repeating: "a", count: 64)
+    let h2 = String(repeating: "b", count: 64)
+    let h3 = String(repeating: "c", count: 64)
+
+    // NFC "cafe\u{00E9}.txt" vs NFD "cafe\u{0065}\u{0301}.txt"
+    let nfcName = "caf\u{00E9}.txt"
+    let nfdName = "cafe\u{0301}.txt"
+
+    let srcText = "\(h1)  ./\(nfcName)\r\n\(h2)  ./sub/file.bin\n"
+    let dstText = "\(h1)  ./\(nfdName)\n\(h2)  ./sub/file.bin\n"
+
+    let src = CoreLogic.parseSha256Manifest(srcText)
+    let dst = CoreLogic.parseSha256Manifest(dstText)
+    let report = CoreLogic.compareHashManifests(source: src, destination: dst)
+    expect(report.isClean, "NFC vs NFD should match cleanly: \(report)")
+    expect(report.matched == 2 && report.totalExpected == 2, "expected 2/2 matched")
+
+    // Mismatch, missing, and extra
+    let badDstText = "\(h3)  ./\(nfdName)\n\(h2)  ./extra.txt\n"
+    let badDst = CoreLogic.parseSha256Manifest(badDstText)
+    let badReport = CoreLogic.compareHashManifests(source: src, destination: badDst)
+    expect(!badReport.isClean, "bad report should not be clean")
+    expect(badReport.mismatched == [nfcName], "expected 1 mismatch")
+    expect(badReport.missing == ["sub/file.bin"], "expected 1 missing")
+    expect(badReport.extra == ["extra.txt"], "expected 1 extra")
+}
+
+func testShellQuoteAndFormatting() {
+    expect(CoreLogic.shellQuote("/storage/emulated/0/Bob's Music") == "'/storage/emulated/0/Bob'\\''s Music'", "shellQuote failed")
+    expect(CoreLogic.formatBytes(512) == "512 B", "formatBytes B failed")
+    expect(CoreLogic.formatBytes(1024 * 1024 * 100) == "100.0 MB", "formatBytes MB failed")
+    expect(CoreLogic.formatSpeed(75.5 * 1024 * 1024) == "75.5 MB/s", "formatSpeed failed")
+}
+
+func testParseRemoteEntriesAndPathKind() {
+    let raw = """
+    regular file\t2658767435\t./ports.zip
+    directory\t3452\t./music
+    directory\t3452\t./DataBackup
+    directory\t3452\t./mp3.
+    regular file\t44\t./.nomedia
+    regular empty file\t0\t./empty.txt
+    """
+    let visible = CoreLogic.parseRemoteEntries(raw, includeHidden: false)
+    expect(visible.count == 5, "expected 5 visible entries, got \(visible.count)")
+    // Folders come first, sorted naturally, preserving trailing dots.
+    expect(visible[0] == RemoteEntry(name: "DataBackup", isDirectory: true, sizeBytes: 0), "first dir mismatch: \(visible[0])")
+    expect(visible[1] == RemoteEntry(name: "mp3.", isDirectory: true, sizeBytes: 0), "trailing dot dir mismatch: \(visible[1])")
+    expect(visible[2] == RemoteEntry(name: "music", isDirectory: true, sizeBytes: 0), "third dir mismatch: \(visible[2])")
+    expect(visible[3] == RemoteEntry(name: "empty.txt", isDirectory: false, sizeBytes: 0), "empty file mismatch: \(visible[3])")
+    expect(visible[4] == RemoteEntry(name: "ports.zip", isDirectory: false, sizeBytes: 2658767435), "ports.zip mismatch: \(visible[4])")
+
+    let withHidden = CoreLogic.parseRemoteEntries(raw, includeHidden: true)
+    expect(withHidden.count == 6, "expected 6 entries with hidden")
+    expect(withHidden.contains(RemoteEntry(name: ".nomedia", isDirectory: false, sizeBytes: 44)), "missing .nomedia when includeHidden is true")
+
+    expect(CoreLogic.parseRemotePathKind("DIR\n") == .directory, "DIR kind failed")
+    expect(CoreLogic.parseRemotePathKind("FILE 4096\r\n") == .file(sizeBytes: 4096), "FILE kind failed")
+    expect(CoreLogic.parseRemotePathKind("NONE\n") == .missing, "NONE kind failed")
+
+    let hash = String(repeating: "f", count: 64)
+    expect(CoreLogic.parseSingleSha256("\(hash)  /storage/emulated/0/ports.zip\n") == hash, "parseSingleSha256 failed")
+}
+
+@main
+enum TestRunner {
+    static func main() {
+        testParseAdbDevices()
+        testNtfsScanner()
+        testPullPlannerNoNestingAndSkipNomedia()
+        testSha256ManifestAndNfcComparison()
+        testShellQuoteAndFormatting()
+        testParseRemoteEntriesAndPathKind()
+
+        if failures > 0 {
+            fputs("\(failures) test(s) failed.\n", stderr)
+            exit(1)
+        }
+        print("all tests passed")
+    }
+}
