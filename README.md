@@ -1,4 +1,4 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/final/icon_dark_slate_minimal_1024.png" /><img src="assets/icons/final/icon_light_slate_screen_1024.png" width="85" height="85" align="absmiddle" alt="pathp icon" /></picture> pathp
+# <img src="assets/icon.png" width="85" height="85" align="absmiddle" alt="pathp dark icon" /> &nbsp;/&nbsp; <img src="assets/icon-light.png" width="85" height="85" align="absmiddle" alt="pathp light icon" /> &nbsp;pathp
 
 [![Build](https://github.com/Unnidentified/pathp/actions/workflows/build.yml/badge.svg)](https://github.com/Unnidentified/pathp/actions/workflows/build.yml)
 [![CI](https://github.com/Unnidentified/pathp/actions/workflows/ci.yml/badge.svg)](https://github.com/Unnidentified/pathp/actions/workflows/ci.yml)
@@ -8,7 +8,7 @@
 - **pathcop**: adds four Finder right-click actions (**Copy Path**, **Copy Tree**, **Copy Contents**, **Copy Filename**) across your startup disk, Desktop, and external drives (`/Volumes/`), with multi-selection support.
 - **adbpull**: pulls folders or files from a connected Android device over `adb` with a Finder-style expandable list browser, free-space and NTFS filename checks, and optional SHA-256 verification (parallel on Android, sequential single-stream on destination).
 
-Both tools open from the menu bar icon (`adbpull`, `pathcop`, `Quit both`). Closing either window keeps the app, the other window, and any active Android transfer running. The bundled Bauhaus app icon switches automatically between Dark and Light mode (with an `Auto` / `Dark` / `Light` toggle in settings).
+Both tools open from the menu bar icon (`adbpull`, `pathcop`, `Theme`, `Quit both`). Closing either window keeps the app, the other window, and any active Android transfer running, and each window includes its own quit button (`Quit pathcop` / `Quit adbpull`) to stop only that module. The bundled Bauhaus app icon switches automatically between Dark and Light mode (with an `Auto` / `Dark` / `Light` toggle in the standalone `Theme` window).
 
 Minimum requirements: macOS 11.0+ on Apple Silicon (`arm64`) or Intel (`x86_64`). `adbpull` requires local `adb` (`android-platform-tools`).
 
