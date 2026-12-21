@@ -382,10 +382,34 @@ enum CoreLogic {
     }
 
     static func formatPushCancelReport(written: [String], partial: String?, notStarted: [String]) -> String {
+        return formatPushStateReport(prefix: "Cancelled.", written: written, partial: partial, notStarted: notStarted)
+    }
+
+    static func formatPushFailureReport(
+        phase: String,
+        file: String?,
+        reason: String,
+        written: [String],
+        partial: String?,
+        notStarted: [String]
+    ) -> String {
+        let target = file.map { " on \($0)" } ?? ""
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let detail = trimmed.isEmpty ? "unknown error" : trimmed
+        let state = formatPushStateReport(
+            prefix: "Failed during \(phase)\(target): \(detail).",
+            written: written,
+            partial: partial,
+            notStarted: notStarted
+        )
+        return state
+    }
+
+    private static func formatPushStateReport(prefix: String, written: [String], partial: String?, notStarted: [String]) -> String {
         let w = written.count
         let p = (partial != nil) ? 1 : 0
         let n = notStarted.count
-        var parts = ["Cancelled. Written: \(w), partial: \(p), not started: \(n)."]
+        var parts = [prefix, "Written: \(w), partial: \(p), not started: \(n)."]
         if let partial = partial {
             parts.append("Interrupted file: \(partial).")
         }

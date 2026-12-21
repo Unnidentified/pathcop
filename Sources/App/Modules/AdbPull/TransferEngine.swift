@@ -214,7 +214,16 @@ final class TransferEngine {
                 args.append(remoteItem)
                 args.append(destParent)
 
-                let res = try AdbClient.runProcess(executable: adbPath, arguments: args, tracker: tracker)
+                let res: ProcessResult
+                do {
+                    res = try AdbClient.runProcess(executable: adbPath, arguments: args, tracker: tracker)
+                } catch AdbError.cancelled {
+                    throw AdbError.cancelled
+                } catch let err as AdbError {
+                    throw err
+                } catch {
+                    throw AdbError.commandFailed("Pull failed on \(task.remoteRelPath): \(error.localizedDescription)")
+                }
                 if res.exitCode != 0 {
                     pollTimer.cancel()
                     let errMsg = res.stderr.isEmpty ? res.stdout : res.stderr

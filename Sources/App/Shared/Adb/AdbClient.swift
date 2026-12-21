@@ -122,10 +122,30 @@ final class AdbClient {
         proc.standardOutput = outPipe
         proc.standardError = errPipe
 
+        let outRead = outPipe.fileHandleForReading
+        let outWrite = outPipe.fileHandleForWriting
+        let errRead = errPipe.fileHandleForReading
+        let errWrite = errPipe.fileHandleForWriting
+        var started = false
+        defer {
+            if !started {
+                try? outWrite.close()
+                try? errWrite.close()
+            }
+            try? outRead.close()
+            try? errRead.close()
+        }
+
         if let tracker = tracker, !tracker.register(proc) {
             throw AdbError.cancelled
         }
         defer { tracker?.unregister(proc) }
+
+        try proc.run()
+        started = true
+        // Close parent copies of write ends defensively so readers always observe EOF.
+        try? outWrite.close()
+        try? errWrite.close()
 
         var outData = Data()
         var errData = Data()
@@ -133,17 +153,20 @@ final class AdbClient {
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+            autoreleasepool {
+                outData = (try? outRead.readToEnd()) ?? Data()
+            }
             group.leave()
         }
 
         group.enter()
         DispatchQueue.global(qos: .utility).async {
-            errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+            autoreleasepool {
+                errData = (try? errRead.readToEnd()) ?? Data()
+            }
             group.leave()
         }
 
-        try proc.run()
         proc.waitUntilExit()
         group.wait()
 
