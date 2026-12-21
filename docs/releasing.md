@@ -18,7 +18,7 @@ Then add the new version at the top of [changelog.md](changelog.md), written in 
 These are the conventions already used across the repo and its releases. Keep them consistent, in the docs as much as in the artifacts:
 
 - **Versions are plain dotted numbers, with no `v` prefix.** The tag, the release title, the changelog heading, the DMG names and the screenshot folder all use the same form: `2.2`, `pathp-2.2-arm64.dmg`, `assets/releases/2.2/`. Write `2.2`, not `v2.2`, in headings, titles and filenames.
-- **`CFBundleVersion` is a plain integer that only goes up.** It is the build number behind the version, currently `7` for 2.2. Bump it on every release, even when the version number itself barely moves.
+- **`CFBundleVersion` is a plain integer that only goes up.** It is the build number behind the version, currently `8` for 2.3. Bump it on every release, even when the version number itself barely moves.
 - **Release asset filenames are lowercase.** The checksum file is `sha256sums.txt`, always lowercase, never `SHA256SUMS.txt`. The DMGs follow the same rule: `pathp-<version>-arm64.dmg` and `pathp-<version>-intel.dmg`, and release screenshots are lowercase names like `menubar.png` and `pathcop.png`. The one historical exception is the 2.0 changelog entry, which keeps the uppercase name that release actually shipped with.
 - **Numbers in lists are written `1.`, `2.`, `3.`** in the docs, restarting at 1 for each separate list. Steps a person follows in order get numbers. Everything else gets bullets.
 - **Design and archive numbers keep their original names.** The icon designs `04 Slate Minimal` and `08 03 slate screen`, and folders like `assets/icons/pure_combos_12/`, keep the numbering from the exploration rounds so the archive stays traceable. See [icons.md](icons.md).
@@ -63,7 +63,7 @@ bash -n build.sh build-split.sh release.sh scripts/render-cask.sh
 python3 scripts/check-style.py
 SDK=$(xcrun --show-sdk-path)
 mkdir -p build
-swiftc -sdk "$SDK" -o build/run-tests Sources/App/Modules/AdbPull/CoreLogic.swift Tests/run-tests.swift
+swiftc -sdk "$SDK" -o build/run-tests Sources/App/Shared/Adb/CoreLogic.swift Tests/run-tests.swift
 ./build/run-tests
 ./build.sh
 ./build-split.sh

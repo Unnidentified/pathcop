@@ -17,7 +17,7 @@ The app is built directly with `swiftc` and `clang`. There is no Xcode project a
 
 ## Where things stand
 
-- Current release is 2.2 (`CFBundleVersion` 7). It runs on macOS 11.0 or newer, on both Apple Silicon (`arm64`) and Intel (`x86_64`).
+- Current release is 2.3 (`CFBundleVersion` 8). It runs on macOS 11.0 or newer, on both Apple Silicon (`arm64`) and Intel (`x86_64`).
 - The app used to be called pathcop and only did the Finder menu. It was renamed to pathp when adbpull was merged in. Old preferences are migrated automatically, from `pathcop/prefs.json` and from the legacy `com.gefaass.pathcop` defaults.
 - The app icon comes in a dark version (`04 Slate Minimal`, the default) and a light version (`08 03 slate screen`). Both are bundled in `Resources/`, and the icon follows the macOS appearance unless the user picks Dark or Light in Config. See [icons.md](icons.md) for the design story.
 - Installs come from the Homebrew casks embedded in this repository (`Casks/pathp.rb` and `Casks/adbpull.rb`, tapped with `brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git`) or from the DMGs on the Releases page. The old separate `Unnidentified/homebrew-tap` repository is retired and deleted. See [install.md](install.md) for the migration commands.

@@ -40,8 +40,8 @@ brew install --cask Unnidentified/pathp/adbpull
 ## Install from the DMG
 
 1. Download the right installer from [Releases](https://github.com/Unnidentified/pathp/releases/latest):
-   - Apple Silicon: `pathp-2.2-arm64.dmg`
-   - Intel: `pathp-2.2-intel.dmg`
+   - Apple Silicon: `pathp-2.3-arm64.dmg`
+   - Intel: `pathp-2.3-intel.dmg`
    - Checksums: `sha256sums.txt`
 2. Open the DMG and drag `pathp.app` into `/Applications`.
 
