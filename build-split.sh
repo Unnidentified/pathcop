@@ -19,10 +19,12 @@ build_one() {
   cp Sources/Ext/FinderSync.swift "build-${ARCH}/src/"
   cp Sources/App/main.swift "build-${ARCH}/src/main.swift"
   mkdir -p "build-${ARCH}/src/Core" \
+    "build-${ARCH}/src/Shared/Adb" \
     "build-${ARCH}/src/Modules/Pathcop" \
     "build-${ARCH}/src/Modules/AdbPull" \
     "build-${ARCH}/src/Modules/Config"
   cp Sources/App/Core/*.swift "build-${ARCH}/src/Core/"
+  cp Sources/App/Shared/Adb/*.swift "build-${ARCH}/src/Shared/Adb/"
   cp Sources/App/Modules/Pathcop/*.swift "build-${ARCH}/src/Modules/Pathcop/"
   cp Sources/App/Modules/AdbPull/*.swift "build-${ARCH}/src/Modules/AdbPull/"
   cp Sources/App/Modules/Config/*.swift "build-${ARCH}/src/Modules/Config/"
@@ -43,6 +45,7 @@ build_one() {
     -o "build-${ARCH}/pathp" \
     "build-${ARCH}/src/main.swift" \
     "build-${ARCH}/src/Core/"*.swift \
+    "build-${ARCH}/src/Shared/Adb/"*.swift \
     "build-${ARCH}/src/Modules/Pathcop/"*.swift \
     "build-${ARCH}/src/Modules/AdbPull/"*.swift \
     "build-${ARCH}/src/Modules/Config/"*.swift \
