@@ -65,7 +65,7 @@ Closing a window only hides that window. The other tools keep working, and an An
 
 Config is where the App icon setting (Auto, Dark or Light) and Start on login live. Opening pathp.app itself shows Config. Starting on login does not pop a window open, it just puts the icon in the menu bar.
 
-In both Android windows, the file browser has its own Refresh button. **Maintain folder-structure** keeps the origin folder inside the destination when copying a folder. With it off, the folder contents are copied into the destination without nesting. `adbpush` warns before overwriting existing files on the device, never deletes anything on the phone, and does not offer Preserve timestamps because `adb push` has no `-a` flag.
+In both Android windows, the file browser has its own Refresh button. **Maintain folder-structure** is on by default and keeps the origin folder inside the destination when copying a folder. Turn it off if you want the folder contents copied into the destination without nesting. `adbpush` warns before overwriting existing files on the device, never deletes anything on the phone, and does not offer Preserve timestamps because `adb push` has no `-a` flag.
 
 ## Build from source
 

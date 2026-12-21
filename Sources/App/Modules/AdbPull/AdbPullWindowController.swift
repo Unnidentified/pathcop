@@ -117,7 +117,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
             AdbPullPrefKey.origin: "/storage/emulated/0",
             AdbPullPrefKey.destination: "",
             AdbPullPrefKey.preserveTimestamps: true,
-            AdbPullPrefKey.maintainFolderStructure: false,
+            AdbPullPrefKey.maintainFolderStructure: CoreLogic.defaultMaintainFolderStructure,
             AdbPullPrefKey.skipNomedia: true,
             AdbPullPrefKey.verifySha256: true
         ])

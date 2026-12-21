@@ -270,6 +270,8 @@ enum CoreLogic {
         return name == ".nomedia"
     }
 
+    static let defaultMaintainFolderStructure = true
+
     static func resolveEffectiveDestination(
         destinationPath: String,
         originPath: String,

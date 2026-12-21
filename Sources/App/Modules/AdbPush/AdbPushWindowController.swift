@@ -99,7 +99,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
         defaults.register(defaults: [
             AdbPushPrefKey.origin: "",
             AdbPushPrefKey.destination: "/storage/emulated/0",
-            AdbPushPrefKey.maintainFolderStructure: false,
+            AdbPushPrefKey.maintainFolderStructure: CoreLogic.defaultMaintainFolderStructure,
             AdbPushPrefKey.verifySha256: true
         ])
 

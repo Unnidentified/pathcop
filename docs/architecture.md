@@ -119,7 +119,7 @@ Mount, unmount and rename events are observed through `NSWorkspace` notification
 
 The file browser sheet has its own Refresh button, which re-queries the device and reloads the listing in place. Because adbpull is pull-only, typing a Mac path in Origin or an Android path in Destination produces a clear status message instead of a confusing `adb` failure.
 
-**Maintain folder-structure**, the checkbox under Preserve timestamps, decides where a copied folder lands. Off, the default, pulls the folder contents into the destination without nesting, as described below. On, the origin folder itself is kept inside the destination, so copying `Music/newones` into `Desktop` produces `Desktop/newones` with its structure intact. Single files land directly in the destination either way. The hint text under the options changes to match, and the choice is persisted as `adbpull.maintainFolderStructure`.
+**Maintain folder-structure**, the checkbox under Preserve timestamps, decides where a copied folder lands. On, the default, keeps the origin folder itself inside the destination, so copying `Music/newones` into `Desktop` produces `Desktop/newones` with its structure intact. Off pulls the folder contents into the destination without nesting, as described below. Single files land directly in the destination either way. The hint text under the options matches the checked state from the start, and the choice is persisted as `adbpull.maintainFolderStructure`.
 
 ### Planning the pull, without nesting
 
@@ -151,7 +151,7 @@ With **Verify SHA-256 after transfer** on, both sides are hashed at the same tim
 
 - **Preflight checks:** scans the local Mac origin (skipping `.DS_Store`), checks Android free space via `df -k` (walking up to parent folders if the target does not exist yet), checks which destination paths already exist on the device, and flags Android/NTFS-unfriendly filenames without renaming them.
 - **Explicit confirmations:** warns and lists existing files before overwriting anything on the device, and never deletes files on the phone (no sync-delete mode).
-- **No fake flags:** `adb push` does not support `-a` (preserve timestamps), so `adbpush` only offers **Maintain folder-structure** (default off) and **Verify SHA-256 after transfer** (default on).
+- **No fake flags:** `adb push` does not support `-a` (preserve timestamps), so `adbpush` only offers **Maintain folder-structure** (default on) and **Verify SHA-256 after transfer** (default on).
 - **Per-file execution and cancel reporting:** pushes files one by one after creating directories with `mkdir -p`, so cancelling mid-transfer reports the exact count of written files, the single interrupted file (if any), and files that never started.
 - **Verification:** hashes the Mac origin sequentially with `CC_SHA256` (avoiding HDD thrashing) while hashing only the pushed files on the device with `sha256sum`, comparing NFC-normalized paths so unrelated pre-existing phone files are ignored.
 
