@@ -208,6 +208,41 @@ func testValidatePullPaths() {
     expect(relDest != nil, "expected error for relative destination")
 }
 
+func testValidatePushPathsAndDf() {
+    expect(CoreLogic.validatePushPaths(origin: "/Users/gefaass/Desktop/album", destination: "/storage/emulated/0/Music") == nil, "valid push paths failed")
+    expect(CoreLogic.validatePushPaths(origin: "/Volumes/Drive/photos", destination: "/sdcard/DCIM") == nil, "valid volume push failed")
+    let androidOrig = CoreLogic.validatePushPaths(origin: "/storage/emulated/0/Music", destination: "/storage/emulated/0/Copy")
+    expect(androidOrig?.contains("push-only") == true, "expected push-only error for Android origin")
+    let macDest = CoreLogic.validatePushPaths(origin: "/Users/gefaass/Desktop/a", destination: "/Users/gefaass/Desktop/b")
+    expect(macDest?.contains("push-only") == true, "expected push-only error for Mac destination")
+    expect(CoreLogic.validatePushPaths(origin: "album", destination: "/storage/emulated/0") != nil, "relative push origin should fail")
+    expect(CoreLogic.validatePushPaths(origin: "/Users/gefaass/album", destination: "Music") != nil, "relative push dest should fail")
+
+    let dfNormal = """
+    Filesystem     1K-blocks     Used Available Use% Mounted on
+    /dev/fuse      232443904 98123456 134320448  43% /storage/emulated
+    """
+    expect(CoreLogic.parseAndroidDfAvailableBytes(dfNormal) == 134320448 * 1024, "df normal parse failed")
+
+    let dfWrapped = """
+    Filesystem                     1K-blocks     Used Available Use% Mounted on
+    /dev/block/dm-52
+                                   232443904 98123456 100000000  43% /storage/emulated
+    """
+    expect(CoreLogic.parseAndroidDfAvailableBytes(dfWrapped) == 100000000 * 1024, "df wrapped parse failed")
+    expect(CoreLogic.parseAndroidDfAvailableBytes("not valid") == nil, "invalid df should return nil")
+
+    let overwrites = CoreLogic.computeOverwritePaths(
+        localRelPaths: ["caf\u{00E9}.txt", "new.txt", "sub/a.bin"],
+        remoteExistingPaths: ["./cafe\u{0301}.txt", "other.txt", "sub/a.bin"]
+    )
+    expect(overwrites == ["caf\u{00E9}.txt", "sub/a.bin"], "overwrite NFC diff mismatch: \(overwrites)")
+
+    let report = CoreLogic.formatPushCancelReport(written: ["a.txt"], partial: "b.bin", notStarted: ["c.txt", "d.txt"])
+    expect(report.contains("Written: 1, partial: 1, not started: 2"), "cancel report counts mismatch: \(report)")
+    expect(report.contains("b.bin") && report.contains("Nothing was deleted"), "cancel report detail mismatch: \(report)")
+}
+
 @main
 enum TestRunner {
     static func main() {
@@ -216,6 +251,7 @@ enum TestRunner {
         testPullPlannerNoNestingAndSkipNomedia()
         testEffectiveDestinationAndStructure()
         testValidatePullPaths()
+        testValidatePushPathsAndDf()
         testSha256ManifestAndNfcComparison()
         testShellQuoteAndFormatting()
         testParseRemoteEntriesAndPathKind()

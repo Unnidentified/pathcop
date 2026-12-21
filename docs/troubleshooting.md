@@ -71,9 +71,13 @@ Or extract Google's Platform Tools zip into `~/Downloads/platform-tools/`, so th
 2. Check the USB connection mode, and that the cable carries data, not just power. Replugging often clears an `offline` state.
 3. Click **Refresh** in the adbpull window.
 
-## adbpull says it is pull-only
+## adbpull says it is pull-only (or adbpush says it is push-only)
 
-That message appears when typing or pasting paths by hand so Origin holds a Mac path or Destination holds an Android path. adbpull only pulls from the phone to the Mac. Origin must be an absolute Android path, like `/storage/emulated/0/...`, and Destination must be a Mac or external drive folder. Fix the fields and the message clears.
+That message appears when typing or pasting paths by hand so the wrong side holds a Mac path or an Android path. `adbpull` only pulls from the phone to the Mac (Origin must be an Android path like `/storage/emulated/0/...`). `adbpush` only pushes from the Mac to the phone (Origin must be a Mac or drive path, Destination must be an Android path). Fix the fields and the message clears.
+
+## adbpush warns about overwriting files
+
+Before writing anything, `adbpush` checks which target paths already exist on the device and lists them for confirmation. Click **Cancel** to leave the device untouched, or **Overwrite and push** to replace only those listed files. Nothing else on the device is ever deleted.
 
 ## adbpull warns about NTFS-unfriendly filenames
 

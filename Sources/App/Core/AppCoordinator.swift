@@ -99,7 +99,7 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
             item.representedObject = module.moduleId
             menu.addItem(item)
         }
-        let quitItem = NSMenuItem(title: "Quit both", action: #selector(quitBoth), keyEquivalent: "")
+        let quitItem = NSMenuItem(title: "Quit all", action: #selector(quitAll), keyEquivalent: "")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -125,7 +125,7 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
             item.representedObject = module.moduleId
             appMenu.addItem(item)
         }
-        let quitItem = NSMenuItem(title: "Quit both", action: #selector(quitBoth), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "Quit all", action: #selector(quitAll), keyEquivalent: "q")
         quitItem.target = self
         appMenu.addItem(quitItem)
         appMenuItem.submenu = appMenu
@@ -150,7 +150,7 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
         module.showWindow()
     }
 
-    @objc private func quitBoth() {
+    @objc private func quitAll() {
         NSApp.terminate(nil)
     }
 

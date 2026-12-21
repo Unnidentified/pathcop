@@ -2,9 +2,9 @@
 
 This is the technical tour: what the pieces are, how they talk to each other, and why some of the odd-looking choices were made. If you just want to use or install the app, [install.md](install.md) is the page you want. If you are about to change code, read [handoff.md](handoff.md) first for the short rules, then come back here for the detail.
 
-In one sentence: pathp ("path, paste": copy from a place, place in another) is one native macOS app (`com.gefaass.pathp`) with three small modules inside it, plus a sandboxed Finder extension (`com.gefaass.pathp.ext`). It is compiled directly with `swiftc` and `clang`. There is no Xcode project and there are no third-party dependencies.
+In one sentence: pathp ("path, paste": copy from a place, place in another) is one native macOS app (`com.gefaass.pathp`) with four small modules inside it, plus a sandboxed Finder extension (`com.gefaass.pathp.ext`). It is compiled directly with `swiftc` and `clang`. There is no Xcode project and there are no third-party dependencies.
 
-The three modules are pathcop, the Finder right-click actions; adbpull, the Android transfer window; and Config, the settings window with the App icon control and Start on login. Each has its own window, and none of them reaches into the others.
+The four modules are adbpull, the pull-only Android transfer window; adbpush, the push-only Android transfer window; pathcop, the Finder right-click actions; and Config, the settings window with the App icon control and Start on login. Each has its own window, and none of them reaches into the others.
 
 ## The pieces
 
@@ -12,13 +12,16 @@ The three modules are pathcop, the Finder right-click actions; adbpull, the Andr
 |---|---|
 | `Sources/App/main.swift` | Starts the app and wires the modules into `AppCoordinator`. |
 | `Sources/App/Core/AppModule.swift` | The small `AppModule` protocol every module follows, plus a helper for the activation policy. |
-| `Sources/App/Core/AppCoordinator.swift` | Owns the menu bar menu (`adbpull`, `pathcop`, separator, `Config`, `Quit both`), the main menu, window policy, and safe quitting. |
+| `Sources/App/Core/AppCoordinator.swift` | Owns the menu bar menu (`adbpull`, `adbpush`, `pathcop`, separator, `Config`, `Quit all`), the main menu, window policy, and safe quitting. |
+| `Sources/App/Shared/Adb/AdbClient.swift` | Finds `adb`, runs it in a cancellable way, detects devices, lists remote files, checks `df -k` free space, checks existing files, and creates remote folders. |
+| `Sources/App/Shared/Adb/CoreLogic.swift` | Pure functions with no side effects: parsing, `df -k` parsing, NTFS/Android scanning, pull planning, overwrite diffing, cancel reporting, comparing manifests, formatting. This is the part the unit tests cover. |
+| `Sources/App/Shared/Adb/RemoteBrowserSheet.swift` | Shared Finder-style Android file browser sheet with Refresh and optional `directoriesOnly` mode. |
+| `Sources/App/Shared/Adb/Verifier.swift` | SHA-256 verification for both pull and push: parallel on the phone, sequential on the Mac/destination. |
 | `Sources/App/Modules/Pathcop/PathcopModule.swift` | The pathcop settings window, preference migration, and starting and stopping the Finder extension (`Quit pathcop`). |
-| `Sources/App/Modules/AdbPull/AdbPullWindowController.swift` | The adbpull window, its Finder-style file browser sheet, and `Quit adbpull`. |
-| `Sources/App/Modules/AdbPull/AdbClient.swift` | Finds `adb`, runs it in a cancellable way, detects devices, and lists what is on the phone. |
+| `Sources/App/Modules/AdbPull/AdbPullWindowController.swift` | The pull-only adbpull window and `Quit adbpull`. |
 | `Sources/App/Modules/AdbPull/TransferEngine.swift` | Checks before copying (does the origin exist, how big is it, is there room, are the filenames NTFS-safe), then runs the pull without nesting folders. |
-| `Sources/App/Modules/AdbPull/Verifier.swift` | SHA-256 verification after a transfer: parallel on the phone, sequential on the destination. |
-| `Sources/App/Modules/AdbPull/CoreLogic.swift` | Pure functions with no side effects: parsing, NTFS scanning, pull planning, comparing manifests, formatting. This is the part the unit tests cover. |
+| `Sources/App/Modules/AdbPush/AdbPushWindowController.swift` | The push-only adbpush window, overwrite and filename warnings, and `Quit adbpush`. |
+| `Sources/App/Modules/AdbPush/PushEngine.swift` | Push preflight checks (size, device free space, existing overwrites, filename scan), per-file `adb push` with exact cancel state, and reverse SHA-256 verification. |
 | `Sources/App/Modules/Config/ConfigModule.swift` | The Config window (App icon: Auto, Dark, Light, plus Start on login), appearance observers, and Dock icon rendering. |
 | `Sources/Ext/FinderSync.swift` | The sandboxed Finder extension that implements the four right-click actions. |
 | `Sources/Ext/main.m` | The extension entry point. It just calls `NSExtensionMain`. |
@@ -35,7 +38,7 @@ The three modules are pathcop, the Finder right-click actions; adbpull, the Andr
 
 ## Windows, the menu bar, and quitting
 
-One app process runs all three modules, coordinated by `AppCoordinator`. The menu bar item is a native template glyph made from the app icon itself, the Bauhaus nested squares simplified to an 18 point template image with a 2x variant, so macOS tints it correctly in light and dark menu bars. If the bundled glyph ever fails to load, it falls back to the `doc.on.doc` SF Symbol. Its menu is `adbpull`, `pathcop`, a separator, `Config`, and `Quit both`.
+One app process runs all four modules, coordinated by `AppCoordinator`. The menu bar item is a native template glyph made from the app icon itself, the Bauhaus nested squares simplified to an 18 point template image with a 2x variant, so macOS tints it correctly in light and dark menu bars. If the bundled glyph ever fails to load, it falls back to the `doc.on.doc` SF Symbol. Its menu is `adbpull`, `adbpush`, `pathcop`, a separator, `Config`, and `Quit all`.
 
 Opening pathp.app itself, or reopening it with no window visible, shows the Config window, which is the `defaultLaunchModuleId` wired in `main.swift`. Launching as a login item is detected from the open-application Apple event and shows no window at all, just the menu bar item.
 
@@ -46,9 +49,9 @@ The lifecycle rules are simple, and they are what make the two tools feel indepe
 - **Quit pathcop** disables and stops only the Finder extension and hides the pathcop window. adbpull and the app itself keep running. Reopening pathcop from the menu bar re-enables the extension.
 - **Quit adbpull** cancels any active transfer, after asking first if one is running, resets adbpull, and hides only its window. pathcop and the Finder extension are unaffected.
 - When every window is hidden, the app drops to accessory mode: no Dock icon, but the menu bar item and any background work stay alive.
-- **Quit both**, or `Cmd+Q`, checks whether any module has active work. If a transfer is running, it asks before cancelling anything. On an explicit quit, as opposed to logout or reboot, pathcop disables and stops the Finder extension.
+- **Quit all**, or `Cmd+Q`, checks whether any module has active work. If a pull or push is running, it asks before cancelling anything. On an explicit quit, as opposed to logout or reboot, pathcop disables and stops the Finder extension.
 
-One boundary is absolute: all `adb` work runs in the host app, under `Sources/App/Modules/AdbPull/`. The sandboxed Finder extension never runs `adb`.
+One boundary is absolute: all `adb` work runs in the host app, under `Sources/App/Shared/Adb/`, `Sources/App/Modules/AdbPull/` and `Sources/App/Modules/AdbPush/`. The sandboxed Finder extension never runs `adb`.
 
 ## The adaptive app icon
 
@@ -141,6 +144,16 @@ With **Verify SHA-256 after transfer** on, both sides are hashed at the same tim
 - On the phone, `sha256sum` runs in parallel, four files at a time, because flash storage reads happily in parallel.
 - On the destination, hashing is single-threaded with an 8 MB buffer, reading files in sorted order. That keeps reads sequential, so an external spinning hard drive does not thrash. This is a deliberate rule, not an oversight.
 - Paths are normalized to Unicode NFC on both sides before comparing, so Android NFC names and macOS NFD names do not produce false mismatches. `.DS_Store` files on the destination are ignored.
+
+## How adbpush copies
+
+`adbpush` mirrors `adbpull` in reverse as its own isolated module under `Sources/App/Modules/AdbPush/`, with separate `adbpush.*` preferences and no shared state with `adbpull.*`:
+
+- **Preflight checks:** scans the local Mac origin (skipping `.DS_Store`), checks Android free space via `df -k` (walking up to parent folders if the target does not exist yet), checks which destination paths already exist on the device, and flags Android/NTFS-unfriendly filenames without renaming them.
+- **Explicit confirmations:** warns and lists existing files before overwriting anything on the device, and never deletes files on the phone (no sync-delete mode).
+- **No fake flags:** `adb push` does not support `-a` (preserve timestamps), so `adbpush` only offers **Maintain folder-structure** (default off) and **Verify SHA-256 after transfer** (default on).
+- **Per-file execution and cancel reporting:** pushes files one by one after creating directories with `mkdir -p`, so cancelling mid-transfer reports the exact count of written files, the single interrupted file (if any), and files that never started.
+- **Verification:** hashes the Mac origin sequentially with `CC_SHA256` (avoiding HDD thrashing) while hashing only the pushed files on the device with `sha256sum`, comparing NFC-normalized paths so unrelated pre-existing phone files are ignored.
 
 ## Starting the app, and Start on login
 

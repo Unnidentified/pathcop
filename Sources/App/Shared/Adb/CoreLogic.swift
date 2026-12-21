@@ -322,6 +322,75 @@ enum CoreLogic {
         return nil
     }
 
+    static func validatePushPaths(origin: String, destination: String) -> String? {
+        let trimmedOrigin = origin.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedDest = destination.trimmingCharacters(in: .whitespacesAndNewlines)
+        let macPrefixes = ["/Users/", "/Volumes/", "/Applications/", "/Library/", "/System/", "/private/"]
+        let androidPrefixes = ["/storage/", "/sdcard/", "/mnt/media_rw/"]
+
+        if !trimmedOrigin.isEmpty {
+            if androidPrefixes.contains(where: { trimmedOrigin == String($0.dropLast()) || trimmedOrigin.hasPrefix($0) }) {
+                return "adbpush is push-only: Origin must be a Mac or external drive file or folder, not an Android path."
+            }
+            if !trimmedOrigin.hasPrefix("/") {
+                return "Origin must be an absolute Mac or drive path starting with /."
+            }
+        }
+
+        if !trimmedDest.isEmpty {
+            if macPrefixes.contains(where: { trimmedDest == String($0.dropLast()) || trimmedDest.hasPrefix($0) }) {
+                return "adbpush is push-only: Destination must be an Android path (such as /storage/emulated/0/...), not a Mac path."
+            }
+            if !trimmedDest.hasPrefix("/") {
+                return "Destination must be an absolute Android path starting with / (such as /storage/emulated/0/...)."
+            }
+        }
+
+        return nil
+    }
+
+    static func parseAndroidDfAvailableBytes(_ output: String) -> Int64? {
+        // Toybox `df -k <path>` outputs header + 1 data row (or wraps the filesystem name across 2 lines).
+        let lines = output
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard lines.count >= 2 else { return nil }
+
+        let dataTokens = lines.dropFirst().flatMap { line in
+            line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        }
+        // Standard columns: Filesystem, 1K-blocks, Used, Available, Use%, Mounted-on
+        guard dataTokens.count >= 4, let availKB = Int64(dataTokens[3]) else {
+            return nil
+        }
+        return availKB * 1024
+    }
+
+    static func computeOverwritePaths(localRelPaths: [String], remoteExistingPaths: [String]) -> [String] {
+        let remoteSet = Set(remoteExistingPaths.map { normalizeRelativePath($0) })
+        var hits: Set<String> = []
+        for raw in localRelPaths {
+            let norm = normalizeRelativePath(raw)
+            if remoteSet.contains(norm) {
+                hits.insert(norm)
+            }
+        }
+        return hits.sorted()
+    }
+
+    static func formatPushCancelReport(written: [String], partial: String?, notStarted: [String]) -> String {
+        let w = written.count
+        let p = (partial != nil) ? 1 : 0
+        let n = notStarted.count
+        var parts = ["Cancelled. Written: \(w), partial: \(p), not started: \(n)."]
+        if let partial = partial {
+            parts.append("Interrupted file: \(partial).")
+        }
+        parts.append("Nothing was deleted on the device.")
+        return parts.joined(separator: " ")
+    }
+
     static func planPullTasks(files: [RemoteFile], directories: [String], skipNomedia: Bool) -> PullPlan {
         var dirChildrenDirs: [String: Set<String>] = ["" : []]
         var dirChildrenFiles: [String: Set<String>] = ["" : []]
