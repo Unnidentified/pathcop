@@ -23,6 +23,11 @@ struct TransferProgress {
     let detail: String
 }
 
+enum TransferOutcome {
+    case completed(String)
+    case verificationStopped(String)
+}
+
 final class TransferEngine {
     static func volumeInfo(atPath path: String) -> (availableBytes: Int64, fsType: String) {
         let url = URL(fileURLWithPath: path)
@@ -145,7 +150,7 @@ final class TransferEngine {
         options: TransferOptions,
         tracker: ProcessTracker,
         onProgress: @escaping (TransferProgress) -> Void
-    ) throws -> String {
+    ) throws -> TransferOutcome {
         let fm = FileManager.default
         let cleanOrigin = originPath.hasSuffix("/") && originPath.count > 1
             ? String(originPath.dropLast())
@@ -256,48 +261,63 @@ final class TransferEngine {
         let pullSummary = "Copied \(totalFiles) \(fileWord) (\(CoreLogic.formatBytes(totalBytes))) at \(CoreLogic.formatSpeed(avgSpeed))."
 
         if !options.verifySha256 {
-            return pullSummary
+            return .completed(pullSummary)
         }
 
-        onProgress(TransferProgress(phase: "Verifying", fraction: nil, detail: "Verifying SHA-256 on phone and destination..."))
-        let report: VerificationReport
-        if preflight.isSingleFile, let file = preflight.filesToPull.first {
-            let destFile = "\(cleanDest)/\(file.relPath)"
-            report = try Verifier.verifySingleFile(
-                adbPath: adbPath,
-                serial: serial,
-                originFilePath: cleanOrigin,
-                destinationFilePath: destFile,
-                expectedSize: file.sizeBytes,
-                tracker: tracker
-            ) { msg, frac in
-                onProgress(TransferProgress(phase: "Verifying", fraction: frac, detail: msg))
+        onProgress(TransferProgress(
+            phase: "Verifying",
+            fraction: totalBytes > 0 ? 0.0 : nil,
+            detail: CoreLogic.formatPhoneVerifyStatus(
+                completedFiles: 0,
+                totalFiles: totalFiles,
+                completedBytes: 0,
+                totalBytes: totalBytes,
+                speedBytesPerSec: nil,
+                etaSeconds: nil
+            )
+        ))
+        do {
+            let report: VerificationReport
+            if preflight.isSingleFile, let file = preflight.filesToPull.first {
+                let destFile = "\(cleanDest)/\(file.relPath)"
+                report = try Verifier.verifySingleFile(
+                    adbPath: adbPath,
+                    serial: serial,
+                    originFilePath: cleanOrigin,
+                    destinationFilePath: destFile,
+                    expectedSize: file.sizeBytes,
+                    tracker: tracker
+                ) { msg, frac in
+                    onProgress(TransferProgress(phase: "Verifying", fraction: frac, detail: msg))
+                }
+            } else {
+                report = try Verifier.verify(
+                    adbPath: adbPath,
+                    serial: serial,
+                    originPath: cleanOrigin,
+                    destinationPath: cleanDest,
+                    expectedFiles: preflight.filesToPull,
+                    skipNomedia: options.skipNomedia,
+                    tracker: tracker
+                ) { msg, frac in
+                    onProgress(TransferProgress(phase: "Verifying", fraction: frac, detail: msg))
+                }
             }
-        } else {
-            report = try Verifier.verify(
-                adbPath: adbPath,
-                serial: serial,
-                originPath: cleanOrigin,
-                destinationPath: cleanDest,
-                expectedFiles: preflight.filesToPull,
-                skipNomedia: options.skipNomedia,
-                tracker: tracker
-            ) { msg, frac in
-                onProgress(TransferProgress(phase: "Verifying", fraction: frac, detail: msg))
-            }
-        }
 
-        if !report.isClean {
-            var details = report.summaryLine
-            if let firstMismatch = report.mismatched.first {
-                details += " First mismatch: \(firstMismatch)"
-            } else if let firstMissing = report.missing.first {
-                details += " First missing: \(firstMissing)"
+            if !report.isClean {
+                var details = report.summaryLine
+                if let firstMismatch = report.mismatched.first {
+                    details += " First mismatch: \(firstMismatch)"
+                } else if let firstMissing = report.missing.first {
+                    details += " First missing: \(firstMissing)"
+                }
+                throw AdbError.commandFailed(details)
             }
-            throw AdbError.commandFailed(details)
-        }
 
-        return "\(pullSummary) \(report.summaryLine)"
+            return .completed("\(pullSummary) \(report.summaryLine)")
+        } catch AdbError.cancelled {
+            return .verificationStopped("Transfer completed (\(totalFiles) \(fileWord)). Verification stopped; files were copied but not verified.")
+        }
     }
 
     private static func measureExpectedProgress(destRoot: String, expectedRelPaths: [String]) -> (files: Int, bytes: Int64) {

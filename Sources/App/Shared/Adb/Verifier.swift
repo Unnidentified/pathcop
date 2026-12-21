@@ -3,6 +3,47 @@ import Foundation
 
 final class Verifier {
     private static let readBufferSize = 8 * 1024 * 1024
+    private static let remoteChunkSize = 40
+
+    private struct DualHashProgressState {
+        var macDone = false
+        var macFiles = 0
+        var macBytes: Int64 = 0
+        var macSpeed: Double = 0
+        var phoneDone = false
+        var phoneFiles = 0
+        var phoneBytes: Int64 = 0
+        var phoneSpeed: Double?
+        var phoneEta: Double?
+
+        func render(totalFiles: Int, totalBytes: Int64) -> (String, Double?) {
+            let macFrac = totalBytes > 0 ? min(Double(macBytes) / Double(totalBytes), 1.0) : nil
+            let phoneFrac = totalBytes > 0 ? min(Double(phoneBytes) / Double(totalBytes), 1.0) : nil
+
+            // Show phone progress once Mac finishes, or when phone has started and is behind Mac.
+            let showPhone = macDone || (phoneFiles > 0 && (phoneFrac ?? 0) <= (macFrac ?? 0))
+            if showPhone {
+                let msg = CoreLogic.formatPhoneVerifyStatus(
+                    completedFiles: phoneFiles,
+                    totalFiles: totalFiles,
+                    completedBytes: phoneBytes,
+                    totalBytes: totalBytes,
+                    speedBytesPerSec: phoneSpeed,
+                    etaSeconds: phoneEta
+                )
+                return (msg, phoneFrac)
+            }
+
+            let msg = CoreLogic.formatVerifyStatus(
+                completedFiles: macFiles,
+                totalFiles: totalFiles,
+                completedBytes: macBytes,
+                totalBytes: totalBytes,
+                speedBytesPerSec: macSpeed
+            )
+            return (msg, macFrac)
+        }
+    }
 
     static func verify(
         adbPath: String,
@@ -26,52 +67,82 @@ final class Verifier {
             )
         }
 
+        let sortedExpected = expectedFiles.sorted {
+            CoreLogic.normalizeRelativePath($0.relPath) < CoreLogic.normalizeRelativePath($1.relPath)
+        }
+        let totalFiles = sortedExpected.count
+        let totalBytes = sortedExpected.reduce(Int64(0)) { $0 + $1.sizeBytes }
+
         var phoneManifest: ParsedManifest?
         var phoneError: Error?
         var localManifest: ParsedManifest?
         var localError: Error?
 
         let stateLock = NSLock()
-        var phoneFinished = false
+        var progressState = DualHashProgressState()
+
+        func emitLocked() {
+            let (msg, frac) = progressState.render(totalFiles: totalFiles, totalBytes: totalBytes)
+            if !tracker.isCancelled {
+                onProgress(msg, frac)
+            }
+        }
 
         let group = DispatchGroup()
 
-        // Run parallel hashing on Android UFS storage while running sequential single-stream
-        // hashing on the Mac/external drive so spinning HDDs do not thrash.
+        // Hash remote files in chunks of 40 so phone progress, speed, and ETA update live.
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                phoneManifest = try hashRemoteParallel(
+                phoneManifest = try hashRemoteChunked(
                     adbPath: adbPath,
                     serial: serial,
-                    originPath: originPath,
-                    skipNomedia: skipNomedia,
+                    remoteRootPath: originPath,
+                    expectedFiles: sortedExpected,
                     tracker: tracker
-                )
+                ) { doneFiles, doneBytes, speed, eta in
+                    stateLock.lock()
+                    progressState.phoneFiles = doneFiles
+                    progressState.phoneBytes = doneBytes
+                    progressState.phoneSpeed = speed
+                    progressState.phoneEta = eta
+                    let show = progressState.macDone || doneFiles > 0
+                    if show {
+                        emitLocked()
+                    }
+                    stateLock.unlock()
+                }
             } catch {
                 phoneError = error
             }
             stateLock.lock()
-            phoneFinished = true
+            progressState.phoneDone = true
             stateLock.unlock()
             group.leave()
         }
 
+        // Sequential single-stream hashing on Mac/external drive so spinning HDDs do not thrash.
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 localManifest = try hashLocalSequential(
                     destinationPath: destinationPath,
-                    expectedFiles: expectedFiles,
-                    tracker: tracker,
-                    onProgress: onProgress
-                )
-                stateLock.lock()
-                let doneOnPhone = phoneFinished
-                stateLock.unlock()
-                if !doneOnPhone && !tracker.isCancelled {
-                    onProgress("Waiting for phone SHA-256 to finish...", nil)
+                    expectedFiles: sortedExpected,
+                    tracker: tracker
+                ) { doneFiles, doneBytes, speed in
+                    stateLock.lock()
+                    progressState.macFiles = doneFiles
+                    progressState.macBytes = doneBytes
+                    progressState.macSpeed = speed
+                    emitLocked()
+                    stateLock.unlock()
                 }
+                stateLock.lock()
+                progressState.macDone = true
+                if !progressState.phoneDone {
+                    emitLocked()
+                }
+                stateLock.unlock()
             } catch {
                 localError = error
             }
@@ -93,7 +164,7 @@ final class Verifier {
             throw AdbError.commandFailed("SHA-256 verification did not produce manifests.")
         }
 
-        let expectedSet = Set(expectedFiles.map { CoreLogic.normalizeRelativePath($0.relPath) })
+        let expectedSet = Set(sortedExpected.map { CoreLogic.normalizeRelativePath($0.relPath) })
         return CoreLogic.compareHashManifests(source: src, destination: dst, expectedPaths: expectedSet)
     }
 
@@ -176,7 +247,15 @@ final class Verifier {
                     let doneOnPhone = phoneFinished
                     stateLock.unlock()
                     if !doneOnPhone && !tracker.isCancelled {
-                        onProgress("Waiting for phone SHA-256 to finish...", nil)
+                        let msg = CoreLogic.formatPhoneVerifyStatus(
+                            completedFiles: 0,
+                            totalFiles: 1,
+                            completedBytes: 0,
+                            totalBytes: expectedSize,
+                            speedBytesPerSec: nil,
+                            etaSeconds: nil
+                        )
+                        onProgress(msg, nil)
                     }
                 }
             } catch {
@@ -230,53 +309,53 @@ final class Verifier {
         let sortedExpected = expectedFiles.sorted {
             CoreLogic.normalizeRelativePath($0.relPath) < CoreLogic.normalizeRelativePath($1.relPath)
         }
+        let totalFiles = sortedExpected.count
         let totalBytes = sortedExpected.reduce(Int64(0)) { $0 + $1.sizeBytes }
 
         var localHashes: [String: String] = [:]
         var localError: Error?
-        var remoteHashes: [String: String] = [:]
-        var remoteMalformed = 0
+        var remoteManifest: ParsedManifest?
         var remoteError: Error?
 
         let stateLock = NSLock()
-        var remoteFinished = false
+        var progressState = DualHashProgressState()
+
+        func emitLocked() {
+            let (msg, frac) = progressState.render(totalFiles: totalFiles, totalBytes: totalBytes)
+            if !tracker.isCancelled {
+                onProgress(msg, frac)
+            }
+        }
+
         let group = DispatchGroup()
 
-        // Hash only the pushed files on the device so unrelated existing phone files are never touched or flagged.
+        // Hash only the pushed files on the device in chunks of 40 so phone progress, speed, and ETA update live.
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                let quotedRoot = CoreLogic.shellQuote(remoteRootPath)
-                let chunkSize = 40
-                var start = 0
-                while start < sortedExpected.count {
-                    if tracker.isCancelled { throw AdbError.cancelled }
-                    let end = min(start + chunkSize, sortedExpected.count)
-                    let args = sortedExpected[start..<end].map {
-                        CoreLogic.shellQuote("./" + CoreLogic.normalizeRelativePath($0.relPath))
-                    }.joined(separator: " ")
-                    let cmd = "cd \(quotedRoot) && sha256sum \(args)"
-                    let res = try AdbClient.runProcess(
-                        executable: adbPath,
-                        arguments: ["-s", serial, "shell", cmd],
-                        tracker: tracker
-                    )
-                    if res.exitCode != 0 && res.stdout.isEmpty {
-                        let err = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                        throw AdbError.commandFailed("Phone SHA-256 failed: \(err)")
+                remoteManifest = try hashRemoteChunked(
+                    adbPath: adbPath,
+                    serial: serial,
+                    remoteRootPath: remoteRootPath,
+                    expectedFiles: sortedExpected,
+                    tracker: tracker
+                ) { doneFiles, doneBytes, speed, eta in
+                    stateLock.lock()
+                    progressState.phoneFiles = doneFiles
+                    progressState.phoneBytes = doneBytes
+                    progressState.phoneSpeed = speed
+                    progressState.phoneEta = eta
+                    let show = progressState.macDone || doneFiles > 0
+                    if show {
+                        emitLocked()
                     }
-                    let parsed = CoreLogic.parseSha256Manifest(res.stdout)
-                    remoteMalformed += parsed.malformedLines
-                    for (k, v) in parsed.hashes {
-                        remoteHashes[k] = v
-                    }
-                    start = end
+                    stateLock.unlock()
                 }
             } catch {
                 remoteError = error
             }
             stateLock.lock()
-            remoteFinished = true
+            progressState.phoneDone = true
             stateLock.unlock()
             group.leave()
         }
@@ -289,7 +368,6 @@ final class Verifier {
                 defer { buffer.deallocate() }
                 var hashedBytes: Int64 = 0
                 var hashedFiles = 0
-                let totalFiles = sortedExpected.count
                 let startTime = Date()
                 var lastReport = Date.distantPast
 
@@ -305,15 +383,12 @@ final class Verifier {
                             lastReport = now
                             let elapsed = max(now.timeIntervalSince(startTime), 0.1)
                             let speed = Double(hashedBytes) / elapsed
-                            let frac = totalBytes > 0 ? min(Double(hashedBytes) / Double(totalBytes), 1.0) : nil
-                            let msg = CoreLogic.formatVerifyStatus(
-                        completedFiles: hashedFiles,
-                        totalFiles: totalFiles,
-                        completedBytes: hashedBytes,
-                        totalBytes: totalBytes,
-                        speedBytesPerSec: speed
-                    )
-                            onProgress(msg, frac)
+                            stateLock.lock()
+                            progressState.macFiles = hashedFiles
+                            progressState.macBytes = hashedBytes
+                            progressState.macSpeed = speed
+                            emitLocked()
+                            stateLock.unlock()
                         }
                     }
                     hashedFiles += 1
@@ -321,11 +396,13 @@ final class Verifier {
                 }
 
                 stateLock.lock()
-                let doneOnPhone = remoteFinished
-                stateLock.unlock()
-                if !doneOnPhone && !tracker.isCancelled {
-                    onProgress("Waiting for phone SHA-256 to finish...", nil)
+                progressState.macFiles = hashedFiles
+                progressState.macBytes = hashedBytes
+                progressState.macDone = true
+                if !progressState.phoneDone {
+                    emitLocked()
                 }
+                stateLock.unlock()
             } catch {
                 localError = error
             }
@@ -339,38 +416,70 @@ final class Verifier {
         if let err = localError { throw err }
 
         let srcManifest = ParsedManifest(hashes: localHashes, malformedLines: 0, duplicatePaths: [])
-        let dstManifest = ParsedManifest(hashes: remoteHashes, malformedLines: remoteMalformed, duplicatePaths: [])
+        let dstManifest = remoteManifest ?? ParsedManifest(hashes: [:], malformedLines: 0, duplicatePaths: [])
         let expectedSet = Set(sortedExpected.map { CoreLogic.normalizeRelativePath($0.relPath) })
         return CoreLogic.compareHashManifests(source: srcManifest, destination: dstManifest, expectedPaths: expectedSet)
     }
 
-    private static func hashRemoteParallel(
+    private static func hashRemoteChunked(
         adbPath: String,
         serial: String,
-        originPath: String,
-        skipNomedia: Bool,
-        tracker: ProcessTracker
+        remoteRootPath: String,
+        expectedFiles: [RemoteFile],
+        tracker: ProcessTracker,
+        onChunkProgress: (Int, Int64, Double?, Double?) -> Void
     ) throws -> ParsedManifest {
-        let quoted = CoreLogic.shellQuote(originPath)
-        let filter = skipNomedia ? "! -name '.nomedia'" : ""
-        let cmd = "cd \(quoted) && find . -type f \(filter) -print0 | xargs -0 -n 1 -P 4 sha256sum | sort -k2"
-        let res = try AdbClient.runProcess(
-            executable: adbPath,
-            arguments: ["-s", serial, "shell", cmd],
-            tracker: tracker
-        )
-        if res.exitCode != 0 {
-            let err = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw AdbError.commandFailed("Phone SHA-256 failed: \(err)")
+        let totalBytes = expectedFiles.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        let quotedRoot = CoreLogic.shellQuote(remoteRootPath)
+        let startTime = Date()
+        var remoteHashes: [String: String] = [:]
+        var remoteMalformed = 0
+        var doneFiles = 0
+        var doneBytes: Int64 = 0
+
+        onChunkProgress(0, 0, nil, nil)
+
+        var start = 0
+        while start < expectedFiles.count {
+            if tracker.isCancelled { throw AdbError.cancelled }
+            let end = min(start + remoteChunkSize, expectedFiles.count)
+            let chunk = expectedFiles[start..<end]
+            let args = chunk.map {
+                CoreLogic.shellQuote("./" + CoreLogic.normalizeRelativePath($0.relPath))
+            }.joined(separator: " ")
+            let cmd = "cd \(quotedRoot) && sha256sum \(args)"
+            let res = try AdbClient.runProcess(
+                executable: adbPath,
+                arguments: ["-s", serial, "shell", cmd],
+                tracker: tracker
+            )
+            if res.exitCode != 0 && res.stdout.isEmpty {
+                let err = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                throw AdbError.commandFailed("Phone SHA-256 failed: \(err)")
+            }
+            let parsed = CoreLogic.parseSha256Manifest(res.stdout)
+            remoteMalformed += parsed.malformedLines
+            for (k, v) in parsed.hashes {
+                remoteHashes[k] = v
+            }
+            doneFiles += chunk.count
+            doneBytes += chunk.reduce(Int64(0)) { $0 + $1.sizeBytes }
+            let elapsed = max(Date().timeIntervalSince(startTime), 0.1)
+            let speed = Double(doneBytes) / elapsed
+            let remaining = Double(max(Int64(0), totalBytes - doneBytes))
+            let eta: Double? = (speed > 0 && remaining > 0) ? (remaining / speed) : nil
+            onChunkProgress(doneFiles, doneBytes, speed, eta)
+            start = end
         }
-        return CoreLogic.parseSha256Manifest(res.stdout)
+
+        return ParsedManifest(hashes: remoteHashes, malformedLines: remoteMalformed, duplicatePaths: [])
     }
 
     private static func hashLocalSequential(
         destinationPath: String,
         expectedFiles: [RemoteFile],
         tracker: ProcessTracker,
-        onProgress: @escaping (String, Double?) -> Void
+        onLocalProgress: (Int, Int64, Double) -> Void
     ) throws -> ParsedManifest {
         let fm = FileManager.default
         let rootURL = URL(fileURLWithPath: destinationPath, isDirectory: true).resolvingSymlinksInPath()
@@ -399,10 +508,8 @@ final class Verifier {
         }
         relPaths.sort { $0.rel < $1.rel }
 
-        let totalBytes = expectedFiles.reduce(Int64(0)) { $0 + $1.sizeBytes }
         var hashedBytes: Int64 = 0
         var hashedFiles = 0
-        let totalFiles = relPaths.count
         var hashes: [String: String] = [:]
         var duplicates: [String] = []
         let startTime = Date()
@@ -420,15 +527,7 @@ final class Verifier {
                     lastReport = now
                     let elapsed = max(now.timeIntervalSince(startTime), 0.1)
                     let speed = Double(hashedBytes) / elapsed
-                    let frac = totalBytes > 0 ? min(Double(hashedBytes) / Double(totalBytes), 1.0) : nil
-                    let msg = CoreLogic.formatVerifyStatus(
-                        completedFiles: hashedFiles,
-                        totalFiles: totalFiles,
-                        completedBytes: hashedBytes,
-                        totalBytes: totalBytes,
-                        speedBytesPerSec: speed
-                    )
-                    onProgress(msg, frac)
+                    onLocalProgress(hashedFiles, hashedBytes, speed)
                 }
             }
             hashedFiles += 1

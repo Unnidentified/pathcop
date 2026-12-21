@@ -631,6 +631,49 @@ enum CoreLogic {
         return "\(top)\n\(formatBytes(completedBytes)) / \(formatBytes(totalBytes)) (\(formatSpeed(speedBytesPerSec)))"
     }
 
+    static func formatEta(seconds: Double) -> String {
+        if !seconds.isFinite || seconds <= 0 {
+            return ""
+        }
+        let totalSecs = Int(seconds.rounded())
+        if totalSecs < 60 {
+            return "<1 min left"
+        }
+        let totalMins = (totalSecs + 30) / 60
+        if totalMins < 60 {
+            return "~\(totalMins) min left"
+        }
+        let hours = totalMins / 60
+        let mins = totalMins % 60
+        if mins == 0 {
+            return "~\(hours) hr left"
+        }
+        return "~\(hours) hr \(mins) min left"
+    }
+
+    static func formatPhoneVerifyStatus(
+        completedFiles: Int,
+        totalFiles: Int,
+        completedBytes: Int64,
+        totalBytes: Int64,
+        speedBytesPerSec: Double?,
+        etaSeconds: Double?
+    ) -> String {
+        let top = "Phone SHA-256: \(completedFiles)/\(totalFiles) files"
+        let bytes = "\(formatBytes(completedBytes)) / \(formatBytes(totalBytes))"
+        guard let speed = speedBytesPerSec, speed > 0 else {
+            return "\(top)\n\(bytes)"
+        }
+        let speedStr = formatSpeed(speed)
+        if let eta = etaSeconds {
+            let etaStr = formatEta(seconds: eta)
+            if !etaStr.isEmpty {
+                return "\(top)\n\(bytes) (\(speedStr), \(etaStr))"
+            }
+        }
+        return "\(top)\n\(bytes) (\(speedStr))"
+    }
+
     static func accessibleStatusText(_ text: String) -> String {
         let lines = text
             .components(separatedBy: .newlines)

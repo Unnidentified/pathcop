@@ -46,6 +46,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     private var devices: [AdbDevice] = []
     private var selectedSerial: String?
     private var isRunning = false
+    private var isVerifying = false
     private let tracker = ProcessTracker()
 
     private let flatHintText = "Pulls folder contents without nesting, or a single file directly into destination. Source files on the phone are never modified or deleted."
@@ -64,7 +65,10 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     }
 
     var activeWorkQuitWarning: String? {
-        "Quitting now will cancel the active Android transfer and stop pathp. Source files on the phone remain untouched."
+        if isVerifying {
+            return "Quitting now will stop SHA-256 verification and stop pathp. Copied files stay on the destination, just not verified. Source files on the phone remain untouched."
+        }
+        return "Quitting now will cancel the active Android transfer and stop pathp. Source files on the phone remain untouched."
     }
 
     func start() {
@@ -99,6 +103,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     func disableModule() {
         cancelActiveWork()
         isRunning = false
+        isVerifying = false
         devices = []
         selectedSerial = nil
         if let bar = progressBar {
@@ -301,10 +306,17 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         if isRunning {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Transfer in progress"
-            alert.informativeText = "Quitting adbpull will cancel the active Android transfer. Source files on the phone remain untouched."
-            alert.addButton(withTitle: "Cancel transfer and quit")
-            alert.addButton(withTitle: "Keep running")
+            if isVerifying {
+                alert.messageText = "Verification in progress"
+                alert.informativeText = "Quitting adbpull will stop SHA-256 verification. Copied files stay on the destination, just not verified. Source files on the phone remain untouched."
+                alert.addButton(withTitle: "Stop verification and quit")
+                alert.addButton(withTitle: "Keep verifying")
+            } else {
+                alert.messageText = "Transfer in progress"
+                alert.informativeText = "Quitting adbpull will cancel the active Android transfer. Source files on the phone remain untouched."
+                alert.addButton(withTitle: "Cancel transfer and quit")
+                alert.addButton(withTitle: "Keep running")
+            }
             alert.window.appearance = NSAppearance(named: .darkAqua)
             if alert.runModal() != .alertFirstButtonReturn {
                 return
@@ -312,6 +324,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
             tracker.cancelAll()
         }
         isRunning = false
+        isVerifying = false
         progressBar.stopAnimation(nil)
         progressBar.isHidden = true
         setStatus(currentIdleHintText, isError: false)
@@ -444,6 +457,19 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         devicePopup.isEnabled = !isRunning
         transferButton.isEnabled = !isRunning && hasDevice
         cancelButton.isEnabled = isRunning
+        if isRunning && isVerifying {
+            transferButton.frame = NSRect(x: 20, y: 16, width: 72, height: 28)
+            cancelButton.title = "Stop verification"
+            cancelButton.frame = NSRect(x: 98, y: 16, width: 146, height: 28)
+            quitButton.title = "Quit"
+            quitButton.frame = NSRect(x: 250, y: 16, width: 70, height: 28)
+        } else {
+            transferButton.frame = NSRect(x: 20, y: 16, width: 88, height: 28)
+            cancelButton.title = "Cancel"
+            cancelButton.frame = NSRect(x: 114, y: 16, width: 72, height: 28)
+            quitButton.title = "Quit adbpull"
+            quitButton.frame = NSRect(x: 214, y: 16, width: 106, height: 28)
+        }
     }
 
     @objc private func browseOrigin() {
@@ -539,7 +565,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
                     }
                 }
 
-                let summary = try TransferEngine.execute(
+                let outcome = try TransferEngine.execute(
                     adbPath: adb,
                     serial: serial,
                     originPath: origin,
@@ -549,13 +575,23 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
                     tracker: self.tracker
                 ) { progress in
                     DispatchQueue.main.async {
+                        let enteringVerify = (progress.phase == "Verifying" && !self.isVerifying)
+                        if enteringVerify {
+                            self.isVerifying = true
+                            self.updateControls()
+                        }
                         self.showProgress(fraction: progress.fraction)
                         self.setStatus(progress.detail, isError: false)
                     }
                 }
 
                 DispatchQueue.main.async {
-                    self.finishTransfer(message: summary, isError: false)
+                    switch outcome {
+                    case .completed(let summary):
+                        self.finishTransfer(message: summary, isError: false)
+                    case .verificationStopped(let report):
+                        self.finishTransfer(message: report, isError: false)
+                    }
                 }
             } catch AdbError.cancelled {
                 DispatchQueue.main.async {
@@ -596,7 +632,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     @objc private func cancelTransfer() {
         guard isRunning else { return }
         cancelButton.isEnabled = false
-        setStatus("Cancelling...", isError: false)
+        setStatus(isVerifying ? "Stopping verification..." : "Cancelling...", isError: false)
         tracker.cancelAll()
     }
 
@@ -626,6 +662,7 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
 
     private func finishTransfer(message: String, isError: Bool) {
         isRunning = false
+        isVerifying = false
         progressBar.stopAnimation(nil)
         progressBar.isHidden = true
         setStatus(message, isError: isError)
