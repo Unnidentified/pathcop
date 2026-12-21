@@ -66,7 +66,12 @@ final class PushEngine {
         if isSingleFile {
             localRootPath = (cleanOrigin as NSString).deletingLastPathComponent
             let fileName = (cleanOrigin as NSString).lastPathComponent
-            let attrs = try fm.attributesOfItem(atPath: cleanOrigin)
+            let attrs: [FileAttributeKey: Any]
+            do {
+                attrs = try fm.attributesOfItem(atPath: cleanOrigin)
+            } catch {
+                throw AdbError.commandFailed("Failed while scanning origin \(cleanOrigin): \(error.localizedDescription)")
+            }
             let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
             filesToPush.append(RemoteFile(relPath: fileName, sizeBytes: size))
             allRelPaths.append(fileName)
@@ -82,7 +87,12 @@ final class PushEngine {
             ) {
                 for case let url as URL in enumerator {
                     if tracker.isCancelled { throw AdbError.cancelled }
-                    let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
+                    let values: URLResourceValues
+                    do {
+                        values = try url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
+                    } catch {
+                        throw AdbError.commandFailed("Failed while scanning origin \(url.path): \(error.localizedDescription)")
+                    }
                     if values.isSymbolicLink == true { continue }
                     let full = url.resolvingSymlinksInPath().path
                     guard full.hasPrefix(rootPrefix) else { continue }
@@ -110,12 +120,19 @@ final class PushEngine {
         }
 
         let totalBytes = filesToPush.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        let availableBytes = try AdbClient.remoteAvailableBytes(
-            adbPath: adbPath,
-            serial: serial,
-            remotePath: cleanDest,
-            tracker: tracker
-        )
+        let availableBytes: Int64?
+        do {
+            availableBytes = try AdbClient.remoteAvailableBytes(
+                adbPath: adbPath,
+                serial: serial,
+                remotePath: cleanDest,
+                tracker: tracker
+            )
+        } catch let err as AdbError {
+            throw err
+        } catch {
+            throw AdbError.commandFailed("Failed while checking free space on device: \(error.localizedDescription)")
+        }
 
         if let avail = availableBytes, totalBytes > avail {
             throw AdbError.commandFailed(
@@ -123,13 +140,20 @@ final class PushEngine {
             )
         }
 
-        let overwritePaths = try AdbClient.remoteExistingFilePaths(
-            adbPath: adbPath,
-            serial: serial,
-            destinationRoot: remoteRootPath,
-            relPaths: filesToPush.map { $0.relPath },
-            tracker: tracker
-        )
+        let overwritePaths: [String]
+        do {
+            overwritePaths = try AdbClient.remoteExistingFilePaths(
+                adbPath: adbPath,
+                serial: serial,
+                destinationRoot: remoteRootPath,
+                relPaths: filesToPush.map { $0.relPath },
+                tracker: tracker
+            )
+        } catch let err as AdbError {
+            throw err
+        } catch {
+            throw AdbError.commandFailed("Failed while checking existing files on device: \(error.localizedDescription)")
+        }
 
         let unsafeIssues = CoreLogic.scanNtfsIssues(relPaths: allRelPaths)
         let sortedDirs = dirsSet.sorted()
@@ -183,6 +207,16 @@ final class PushEngine {
         } catch AdbError.cancelled {
             let unstarted = preflight.filesToPush.map { $0.relPath }
             return .cancelled(CoreLogic.formatPushCancelReport(written: [], partial: nil, notStarted: unstarted))
+        } catch {
+            let unstarted = preflight.filesToPush.map { $0.relPath }
+            throw AdbError.commandFailed(CoreLogic.formatPushFailureReport(
+                phase: "folder creation",
+                file: preflight.remoteRootPath,
+                reason: error.localizedDescription,
+                written: [],
+                partial: nil,
+                notStarted: unstarted
+            ))
         }
 
         for (idx, file) in preflight.filesToPush.enumerated() {
@@ -213,13 +247,32 @@ final class PushEngine {
                     partialFile = file.relPath
                     let errMsg = res.stderr.isEmpty ? res.stdout : res.stderr
                     let unstarted = preflight.filesToPush.dropFirst(idx + 1).map { $0.relPath }
-                    let state = CoreLogic.formatPushCancelReport(written: writtenFiles, partial: partialFile, notStarted: unstarted)
-                    throw AdbError.commandFailed("adb push failed on \(file.relPath): \(errMsg.trimmingCharacters(in: .whitespacesAndNewlines)). \(state)")
+                    throw AdbError.commandFailed(CoreLogic.formatPushFailureReport(
+                        phase: "push",
+                        file: file.relPath,
+                        reason: errMsg,
+                        written: writtenFiles,
+                        partial: partialFile,
+                        notStarted: unstarted
+                    ))
                 }
             } catch AdbError.cancelled {
                 partialFile = file.relPath
                 let unstarted = preflight.filesToPush.dropFirst(idx + 1).map { $0.relPath }
                 return .cancelled(CoreLogic.formatPushCancelReport(written: writtenFiles, partial: partialFile, notStarted: unstarted))
+            } catch let err as AdbError {
+                throw err
+            } catch {
+                partialFile = file.relPath
+                let unstarted = preflight.filesToPush.dropFirst(idx + 1).map { $0.relPath }
+                throw AdbError.commandFailed(CoreLogic.formatPushFailureReport(
+                    phase: "push",
+                    file: file.relPath,
+                    reason: error.localizedDescription,
+                    written: writtenFiles,
+                    partial: partialFile,
+                    notStarted: unstarted
+                ))
             }
 
             writtenFiles.append(file.relPath)
@@ -261,6 +314,17 @@ final class PushEngine {
             return .completed("\(pushSummary) \(report.summaryLine)")
         } catch AdbError.cancelled {
             return .cancelled("Cancelled during SHA-256 verification. All \(writtenFiles.count) file(s) were written, none deleted.")
+        } catch let err as AdbError {
+            throw err
+        } catch {
+            throw AdbError.commandFailed(CoreLogic.formatPushFailureReport(
+                phase: "SHA-256 verification",
+                file: nil,
+                reason: error.localizedDescription,
+                written: writtenFiles,
+                partial: nil,
+                notStarted: []
+            ))
         }
     }
 }

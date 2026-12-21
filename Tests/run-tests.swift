@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 var failures = 0
@@ -243,6 +244,68 @@ func testValidatePushPathsAndDf() {
     let report = CoreLogic.formatPushCancelReport(written: ["a.txt"], partial: "b.bin", notStarted: ["c.txt", "d.txt"])
     expect(report.contains("Written: 1, partial: 1, not started: 2"), "cancel report counts mismatch: \(report)")
     expect(report.contains("b.bin") && report.contains("Nothing was deleted"), "cancel report detail mismatch: \(report)")
+
+    let failReport = CoreLogic.formatPushFailureReport(
+        phase: "push",
+        file: "album/track.flac",
+        reason: "  Bad file descriptor\n",
+        written: ["a.txt", "b.txt"],
+        partial: "album/track.flac",
+        notStarted: ["c.txt"]
+    )
+    expect(failReport.contains("Failed during push on album/track.flac: Bad file descriptor."), "failure report header mismatch: \(failReport)")
+    expect(failReport.contains("Written: 2, partial: 1, not started: 1."), "failure report counts mismatch: \(failReport)")
+    expect(failReport.contains("Interrupted file: album/track.flac."), "failure report file mismatch: \(failReport)")
+    expect(!failReport.contains("Cancelled."), "failure report should not say Cancelled: \(failReport)")
+}
+
+private func countOpenFileDescriptors() -> Int {
+    var count = 0
+    for fd: Int32 in 0..<4096 {
+        if fcntl(fd, F_GETFD) != -1 {
+            count += 1
+        }
+    }
+    return count
+}
+
+func testRunProcessDoesNotLeakFileDescriptors() {
+    do {
+        // Warm up Dispatch worker pool before capturing baseline FD count.
+        for _ in 0..<2 {
+            let res = try AdbClient.runProcess(executable: "/usr/bin/true", arguments: [])
+            expect(res.exitCode == 0, "warmup exitCode should be 0, got \(res.exitCode)")
+        }
+
+        let baseline = countOpenFileDescriptors()
+        for _ in 0..<150 {
+            let res = try AdbClient.runProcess(executable: "/usr/bin/true", arguments: [])
+            expect(res.exitCode == 0, "runProcess exitCode should be 0, got \(res.exitCode)")
+        }
+        let after = countOpenFileDescriptors()
+        expect(after <= baseline, "runProcess leaked file descriptors: baseline=\(baseline), after=\(after)")
+
+        // Ensure pipe draining handles output larger than the default 64 KB pipe buffer.
+        let big = try AdbClient.runProcess(
+            executable: "/bin/sh",
+            arguments: ["-c", "dd if=/dev/zero bs=1024 count=256 2>/dev/null | tr '\\0' x"]
+        )
+        expect(big.exitCode == 0 && big.stdout.count == 262144, "large stdout mismatch: exit=\(big.exitCode) len=\(big.stdout.count)")
+
+        // Ensure failed proc.run() still closes pipes cleanly without leaking.
+        let beforeErr = countOpenFileDescriptors()
+        var threw = false
+        do {
+            _ = try AdbClient.runProcess(executable: "/nonexistent/pathp-test-binary", arguments: [])
+        } catch {
+            threw = true
+        }
+        let afterErr = countOpenFileDescriptors()
+        expect(threw, "missing executable should throw")
+        expect(afterErr <= beforeErr, "failed runProcess leaked file descriptors: before=\(beforeErr), after=\(afterErr)")
+    } catch {
+        expect(false, "unexpected error in runProcess test: \(error)")
+    }
 }
 
 @main
@@ -257,6 +320,7 @@ enum TestRunner {
         testSha256ManifestAndNfcComparison()
         testShellQuoteAndFormatting()
         testParseRemoteEntriesAndPathKind()
+        testRunProcessDoesNotLeakFileDescriptors()
 
         if failures > 0 {
             fputs("\(failures) test(s) failed.\n", stderr)
