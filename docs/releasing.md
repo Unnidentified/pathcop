@@ -28,7 +28,7 @@ These are the conventions already used across the repo and its releases. Keep th
 Every release description follows this shape, in this order:
 
 ````markdown
-#### app-specific:
+#### app:
 - <user-visible change, in plain words> ([#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>))
 - <next user-visible change> ([#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>))
 
@@ -38,7 +38,7 @@ Every release description follows this shape, in this order:
 | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/<version>/<name>.png" width="440" alt="<what the screenshot shows>" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/<version>/<name>.png" width="440" alt="<what the screenshot shows>" /> |
 
-#### repo-changes:
+#### repo:
 * <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>)
 * <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>)
 
@@ -47,12 +47,12 @@ Every release description follows this shape, in this order:
 
 How to fill it in:
 
-- **app-specific** is what a user of the app would notice: features, fixes and behavior changes, in plain words, each linked to its PR. Leave out pure repo housekeeping here.
-- **Visual evidence goes in the middle**, between app-specific and repo-changes, whenever a change is visual or a screenshot helps explain it. Put the screenshots in `assets/releases/<version>/` in this repo and link them with raw GitHub URLs, in a two-column table with a short caption over each image, as the 2.2 release does. Keep the native macOS window drop shadow and breathing room around each capture (do **not** pass `-o` to `screencapture`; capture frontmost with `screencapture -l <window-id>`, then trim outer transparent space around `alpha > 60` with `18px` padding on windows and `16px` on menu bar popups, giving roughly `34/18/34/70` px margin around the window edge). Display images slightly smaller inside the table so the shadow clears the cell borders cleanly (around `width="212"` for a menu bar dropdown and `width="400"` to `440` for windows). If a release has nothing visual to show, drop the `</br>` and the table entirely rather than leaving an empty section.
-- **repo-changes** is the complete list of merged PRs in the release, docs and chore PRs included, in the `* <title> by @Unnidentified in [#<PR>](...)` format GitHub generates.
+- **app:** is what a user of the app would notice: features, fixes and behavior changes, in plain words, each linked to its PR. Leave out pure repo housekeeping here.
+- **Visual evidence goes in the middle**, between `app:` and `repo:`, whenever a change is visual or a screenshot helps explain it. Put the screenshots in `assets/releases/<version>/` in this repo and link them with raw GitHub URLs, in a two-column table with a short caption over each image, as the 2.2 release does. Keep the native macOS window drop shadow and breathing room around each capture (do **not** pass `-o` to `screencapture`; capture frontmost with `screencapture -l <window-id>`, then trim outer transparent space around `alpha > 60` with `18px` padding on windows and `16px` on menu bar popups, giving roughly `34/18/34/70` px margin around the window edge). Display images slightly smaller inside the table so the shadow clears the cell borders cleanly (around `width="212"` for a menu bar dropdown and `width="400"` to `440` for windows). If a release has nothing visual to show, drop the `</br>` and the table entirely rather than leaving an empty section.
+- **repo:** is the complete list of merged PRs in the release, docs and chore PRs included, in the `* <title> by @Unnidentified in [#<PR>](...)` format GitHub generates.
 - **Full Changelog** is the compare link from the previous version to this one, as a blockquote at the very end.
 
-Because the changelog section is written in this template, `scripts/extract-changelog.py` can lift it straight into the release. The publishing scripts check for the `repo-changes:` heading and, when it is there, use the notes as written instead of appending GitHub's generated notes on top.
+Because the changelog section is written in this template, `scripts/extract-changelog.py` can lift it straight into the release. The publishing scripts check for the `#### repo:` heading (or legacy `repo-changes:` / `What's Changed`) and, when it is there, use the notes as written instead of appending GitHub's generated notes on top.
 
 ## Checks before releasing
 

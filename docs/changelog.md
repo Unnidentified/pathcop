@@ -2,11 +2,11 @@
 
 What changed in each release of pathp (formerly pathcop), newest first.
 
-From 2.2 onwards, each entry is written in the release description template from [releasing.md](releasing.md): app-specific changes first, visual evidence in the middle when there is something to show, then the full repo-changes list and the compare link. That is deliberate. The entry here is the text that becomes the GitHub Release description, so the two never drift apart. Older entries keep the format they shipped with.
+From 2.2 onwards, each entry is written in the release description template from [releasing.md](releasing.md): `app:` changes first, visual evidence in the middle when there is something to show, then the full `repo:` list and the compare link. That is deliberate. The entry here is the text that becomes the GitHub Release description, so the two never drift apart. Older entries keep the format they shipped with.
 
 ## 2.3
 
-#### app-specific:
+#### app:
 - Added the isolated `adbpush` module for pushing Mac files or folders to Android with device free-space checks, explicit overwrite warnings, filename compatibility warnings, exact cancel state reporting, no deletion on the device, and reverse SHA-256 verification ([#48](https://github.com/Unnidentified/pathp/pull/48), [#49](https://github.com/Unnidentified/pathp/pull/49))
 - Renamed `Theme` to `Config`, moved `Start on login` into `Config`, added per-module enable/disable checkboxes (`adbpull`, `adbpush`, `pathcop`) that stop background work immediately and update Finder without a restart, and renamed `Quit both` to `Quit all` ([#35](https://github.com/Unnidentified/pathp/pull/35), [#49](https://github.com/Unnidentified/pathp/pull/49), [#53](https://github.com/Unnidentified/pathp/pull/53))
 - Clicking `pathp.app` now opens `Config` instead of `pathcop`, while login-item launches stay silently in the menu bar ([#36](https://github.com/Unnidentified/pathp/pull/36))
@@ -30,7 +30,7 @@ From 2.2 onwards, each entry is written in the release description template from
 | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpull.png" width="400" alt="adbpull window with Maintain folder-structure on by default and no swap button" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpush.png" width="400" alt="adbpush window with Maintain folder-structure on by default and Verify SHA-256" /> |
 
-#### repo-changes:
+#### repo:
 * feat: add module enable selector to Config by @Unnidentified in [#53](https://github.com/Unnidentified/pathp/pull/53)
 * feat: maintain folder-structure on by default by @Unnidentified in [#52](https://github.com/Unnidentified/pathp/pull/52)
 * feat: add adbpush module and Quit all by @Unnidentified in [#49](https://github.com/Unnidentified/pathp/pull/49)
@@ -52,7 +52,7 @@ From 2.2 onwards, each entry is written in the release description template from
 
 ## 2.2
 
-#### app-specific:
+#### app:
 - Split the host app into isolated modules under `Sources/App/Modules/` (`Pathcop`, `AdbPull`, `Theme`) wired through `AppCoordinator` in `Sources/App/Core/` ([#15](https://github.com/Unnidentified/pathp/pull/15))
 - Added a dedicated `Theme` menu bar item and standalone window (`App icon`: `Auto` / `Dark` / `Light`), placed right above `Quit both` ([#15](https://github.com/Unnidentified/pathp/pull/15))
 - Replaced `Quit both` inside the `pathcop` window with `Quit pathcop` (disables only the Finder extension and closes the window) and added `Quit adbpull` inside the `adbpull` window (cancels/resets only `adbpull`), keeping `Quit both` in the menu bar ([#15](https://github.com/Unnidentified/pathp/pull/15))
@@ -72,7 +72,7 @@ From 2.2 onwards, each entry is written in the release description template from
 | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.2/pathcop.png" width="440" alt="pathcop window with indented Filenames keep extension and Quit pathcop" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.2/adbpull.png" width="440" alt="adbpull window with tightened heading, clean no-device text, and Quit adbpull" /> |
 
 
-#### repo-changes:
+#### repo:
 * refactor: split host app into modules by @Unnidentified in [#15](https://github.com/Unnidentified/pathp/pull/15)
 * fix: polish adbpull and pathcop layouts by @Unnidentified in [#16](https://github.com/Unnidentified/pathp/pull/16)
 * fix: preserve slate icon in dark dock by @Unnidentified in [#17](https://github.com/Unnidentified/pathp/pull/17)
