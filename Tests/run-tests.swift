@@ -139,6 +139,8 @@ func testParseRemoteEntriesAndPathKind() {
 }
 
 func testEffectiveDestinationAndStructure() {
+    expect(CoreLogic.defaultMaintainFolderStructure == true, "maintainFolderStructure default should be true")
+
     // Folder pull with maintainFolderStructure disabled keeps flat destination.
     let flat = CoreLogic.resolveEffectiveDestination(
         destinationPath: "/Volumes/Drive/backup/",
