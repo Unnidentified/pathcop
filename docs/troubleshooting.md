@@ -12,6 +12,10 @@ xattr -cr /Applications/pathp.app
 
 If macOS still blocks it, delete the copy in `/Applications`, drag a fresh copy from the DMG (or reinstall with Homebrew), run `xattr -cr` again, and open it.
 
+## A module is missing from the menu bar
+
+Open **Config** from the menu bar (or click `pathp.app` in Applications) and check the **Modules** list. Unchecking `adbpull`, `adbpush` or `pathcop` removes it from the menu bar, closes its window and stops its background work (and for `pathcop`, removes the Finder right-click items immediately). Check the box again to restore it with all saved paths and preferences intact.
+
 ## The right-click menu does not show up
 
 Work through these in order:

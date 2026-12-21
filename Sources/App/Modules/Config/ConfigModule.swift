@@ -31,10 +31,12 @@ final class ConfigModule: NSObject, NSWindowDelegate, AppModule {
     let moduleId = "config"
     let menuTitle = "Config"
     var onWindowStateChanged: (() -> Void)?
+    weak var toggleHost: ModuleToggleHost?
 
     private var window: NSWindow?
     private var iconModeControl: NSSegmentedControl?
     private var loginCheckbox: NSButton?
+    private var moduleCheckboxes: [String: NSButton] = [:]
     private var appearanceObservation: NSKeyValueObservation?
     private var cachedDarkIcon: NSImage?
     private var cachedLightIcon: NSImage?
@@ -59,11 +61,19 @@ final class ConfigModule: NSObject, NSWindowDelegate, AppModule {
         if let existing = window {
             iconModeControl?.selectedSegment = currentIconMode.segmentIndex
             loginCheckbox?.state = isLoginItem() ? .on : .off
+            syncModuleCheckboxes()
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
         buildWindow()
+    }
+
+    private func syncModuleCheckboxes() {
+        guard let descriptors = toggleHost?.primaryModuleDescriptors() else { return }
+        for desc in descriptors {
+            moduleCheckboxes[desc.id]?.state = desc.isEnabled ? .on : .off
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -72,8 +82,12 @@ final class ConfigModule: NSObject, NSWindowDelegate, AppModule {
     }
 
     private func buildWindow() {
+        let descriptors = toggleHost?.primaryModuleDescriptors() ?? []
+        let modulesHeight = descriptors.isEmpty ? 0 : (28 + descriptors.count * 22 + 12)
+        let totalHeight = CGFloat(100 + modulesHeight)
+
         let w = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 100),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: totalHeight),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -84,6 +98,30 @@ final class ConfigModule: NSObject, NSWindowDelegate, AppModule {
         w.center()
 
         let cv = w.contentView!
+
+        var y = totalHeight - 36
+        if !descriptors.isEmpty {
+            let modTitle = NSTextField(labelWithString: "Modules")
+            modTitle.font = .boldSystemFont(ofSize: 12)
+            modTitle.frame = NSRect(x: 20, y: y, width: 280, height: 18)
+            cv.addSubview(modTitle)
+            y -= 24
+
+            moduleCheckboxes.removeAll()
+            for desc in descriptors {
+                let cb = NSButton(checkboxWithTitle: desc.title, target: self, action: #selector(toggledModule(_:)))
+                cb.frame = NSRect(x: 20, y: y, width: 280, height: 20)
+                cb.state = desc.isEnabled ? .on : .off
+                cb.identifier = NSUserInterfaceItemIdentifier(desc.id)
+                cv.addSubview(cb)
+                moduleCheckboxes[desc.id] = cb
+                y -= 22
+            }
+
+            let sep = NSBox(frame: NSRect(x: 20, y: y + 4, width: 280, height: 1))
+            sep.boxType = .separator
+            cv.addSubview(sep)
+        }
 
         let iconLbl = NSTextField(labelWithString: "App icon")
         iconLbl.font = .systemFont(ofSize: 12)
@@ -111,6 +149,16 @@ final class ConfigModule: NSObject, NSWindowDelegate, AppModule {
         self.window = w
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func toggledModule(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue else { return }
+        let wantEnabled = (sender.state == .on)
+        let applied = toggleHost?.setPrimaryModule(id, enabled: wantEnabled) ?? false
+        if !applied {
+            sender.state = wantEnabled ? .off : .on
+        }
+        syncModuleCheckboxes()
     }
 
     private func isLoginItem() -> Bool {

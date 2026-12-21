@@ -1,14 +1,71 @@
 import Cocoa
 
-final class AppCoordinator: NSObject, NSApplicationDelegate {
+final class AppCoordinator: NSObject, NSApplicationDelegate, ModuleToggleHost {
     private let primaryModules: [AppModule]
     private let utilityModules: [AppModule]
     private let defaultLaunchModuleId: String
     private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
+    private var appMainMenu: NSMenu?
     private var isShuttingDown = false
 
     private var allModules: [AppModule] {
         primaryModules + utilityModules
+    }
+
+    private func enabledDefaultsKey(for moduleId: String) -> String {
+        "module.\(moduleId).enabled"
+    }
+
+    private func isPrimaryModuleEnabled(_ moduleId: String) -> Bool {
+        let key = enabledDefaultsKey(for: moduleId)
+        if UserDefaults.standard.object(forKey: key) == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: key)
+    }
+
+    func primaryModuleDescriptors() -> [ModuleDescriptor] {
+        primaryModules.map {
+            ModuleDescriptor(id: $0.moduleId, title: $0.menuTitle, isEnabled: isPrimaryModuleEnabled($0.moduleId))
+        }
+    }
+
+    func setPrimaryModule(_ id: String, enabled: Bool) -> Bool {
+        guard let module = primaryModules.first(where: { $0.moduleId == id }) else {
+            return false
+        }
+        let currentlyEnabled = isPrimaryModuleEnabled(id)
+        if currentlyEnabled == enabled {
+            return true
+        }
+
+        if !enabled && module.hasActiveWork {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            let warning = module.activeWorkQuitWarning
+                ?? "Disabling \(module.menuTitle) will cancel its active work. Continue?"
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Disable \(module.menuTitle)?"
+            alert.informativeText = warning.replacingOccurrences(of: "Quitting now", with: "Disabling \(module.menuTitle)")
+            alert.addButton(withTitle: "Cancel work and disable")
+            alert.addButton(withTitle: "Keep enabled")
+            alert.window.appearance = NSAppearance(named: .darkAqua)
+            if alert.runModal() != .alertFirstButtonReturn {
+                return false
+            }
+        }
+
+        UserDefaults.standard.set(enabled, forKey: enabledDefaultsKey(for: id))
+        if enabled {
+            module.enableModule()
+        } else {
+            module.disableModule()
+        }
+        rebuildMenus()
+        syncActivationPolicy()
+        return true
     }
 
     init(primaryModules: [AppModule], utilityModules: [AppModule], defaultLaunchModuleId: String) {
@@ -16,6 +73,11 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
         self.utilityModules = utilityModules
         self.defaultLaunchModuleId = defaultLaunchModuleId
         super.init()
+        for module in utilityModules {
+            if let hostAware = module as? ConfigModule {
+                hostAware.toggleHost = self
+            }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -30,7 +92,17 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
             self?.isShuttingDown = true
         }
 
-        for module in allModules {
+        for module in primaryModules {
+            module.onWindowStateChanged = { [weak self] in
+                self?.syncActivationPolicy()
+            }
+            if isPrimaryModuleEnabled(module.moduleId) {
+                module.start()
+            } else {
+                module.disableModule()
+            }
+        }
+        for module in utilityModules {
             module.onWindowStateChanged = { [weak self] in
                 self?.syncActivationPolicy()
             }
@@ -77,6 +149,38 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
         return img
     }
 
+    private func populateModuleMenu(_ menu: NSMenu, quitKeyEquivalent: String) {
+        menu.removeAllItems()
+        let enabledPrimary = primaryModules.filter { isPrimaryModuleEnabled($0.moduleId) }
+        for module in enabledPrimary {
+            let item = NSMenuItem(title: module.menuTitle, action: #selector(openModuleFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = module.moduleId
+            menu.addItem(item)
+        }
+        if !enabledPrimary.isEmpty {
+            menu.addItem(.separator())
+        }
+        for module in utilityModules {
+            let item = NSMenuItem(title: module.menuTitle, action: #selector(openModuleFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = module.moduleId
+            menu.addItem(item)
+        }
+        let quitItem = NSMenuItem(title: "Quit all", action: #selector(quitAll), keyEquivalent: quitKeyEquivalent)
+        quitItem.target = self
+        menu.addItem(quitItem)
+    }
+
+    private func rebuildMenus() {
+        if let menu = statusMenu {
+            populateModuleMenu(menu, quitKeyEquivalent: "")
+        }
+        if let appMenu = appMainMenu {
+            populateModuleMenu(appMenu, quitKeyEquivalent: "q")
+        }
+    }
+
     private func buildStatusBarMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = statusItem?.button {
@@ -86,23 +190,8 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
         }
 
         let menu = NSMenu()
-        for module in primaryModules {
-            let item = NSMenuItem(title: module.menuTitle, action: #selector(openModuleFromMenu(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = module.moduleId
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        for module in utilityModules {
-            let item = NSMenuItem(title: module.menuTitle, action: #selector(openModuleFromMenu(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = module.moduleId
-            menu.addItem(item)
-        }
-        let quitItem = NSMenuItem(title: "Quit all", action: #selector(quitAll), keyEquivalent: "")
-        quitItem.target = self
-        menu.addItem(quitItem)
-
+        populateModuleMenu(menu, quitKeyEquivalent: "")
+        self.statusMenu = menu
         statusItem?.menu = menu
     }
 
@@ -112,22 +201,8 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
         let appMenuItem = NSMenuItem()
         mainMenu.addItem(appMenuItem)
         let appMenu = NSMenu()
-        for module in primaryModules {
-            let item = NSMenuItem(title: module.menuTitle, action: #selector(openModuleFromMenu(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = module.moduleId
-            appMenu.addItem(item)
-        }
-        appMenu.addItem(.separator())
-        for module in utilityModules {
-            let item = NSMenuItem(title: module.menuTitle, action: #selector(openModuleFromMenu(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = module.moduleId
-            appMenu.addItem(item)
-        }
-        let quitItem = NSMenuItem(title: "Quit all", action: #selector(quitAll), keyEquivalent: "q")
-        quitItem.target = self
-        appMenu.addItem(quitItem)
+        populateModuleMenu(appMenu, quitKeyEquivalent: "q")
+        self.appMainMenu = appMenu
         appMenuItem.submenu = appMenu
 
         let editMenuItem = NSMenuItem()
@@ -143,11 +218,17 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openModuleFromMenu(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String,
-              let module = allModules.first(where: { $0.moduleId == id }) else {
+        guard let id = sender.representedObject as? String else {
             return
         }
-        module.showWindow()
+        if let primary = primaryModules.first(where: { $0.moduleId == id }) {
+            guard isPrimaryModuleEnabled(id) else { return }
+            primary.showWindow()
+            return
+        }
+        if let utility = utilityModules.first(where: { $0.moduleId == id }) {
+            utility.showWindow()
+        }
     }
 
     @objc private func quitAll() {
@@ -160,7 +241,11 @@ final class AppCoordinator: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if let visible = allModules.first(where: { $0.isWindowVisible }) {
+        let activeVisible = allModules.first(where: { mod in
+            let enabled = utilityModules.contains(where: { $0.moduleId == mod.moduleId }) || isPrimaryModuleEnabled(mod.moduleId)
+            return enabled && mod.isWindowVisible
+        })
+        if let visible = activeVisible {
             visible.showWindow()
         } else if let fallback = allModules.first(where: { $0.moduleId == defaultLaunchModuleId }) {
             fallback.showWindow()

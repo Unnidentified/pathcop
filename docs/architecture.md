@@ -12,7 +12,7 @@ The four modules are adbpull, the pull-only Android transfer window; adbpush, th
 |---|---|
 | `Sources/App/main.swift` | Starts the app and wires the modules into `AppCoordinator`. |
 | `Sources/App/Core/AppModule.swift` | The small `AppModule` protocol every module follows, plus a helper for the activation policy. |
-| `Sources/App/Core/AppCoordinator.swift` | Owns the menu bar menu (`adbpull`, `adbpush`, `pathcop`, separator, `Config`, `Quit all`), the main menu, window policy, and safe quitting. |
+| `Sources/App/Core/AppCoordinator.swift` | Owns module enable state (`module.<id>.enabled`), the menu bar menu (`adbpull`, `adbpush`, `pathcop`, separator, `Config`, `Quit all`), the main menu, window policy, and safe quitting. |
 | `Sources/App/Shared/Adb/AdbClient.swift` | Finds `adb`, runs it in a cancellable way, detects devices, lists remote files, checks `df -k` free space, checks existing files, and creates remote folders. |
 | `Sources/App/Shared/Adb/CoreLogic.swift` | Pure functions with no side effects: parsing, `df -k` parsing, NTFS/Android scanning, pull planning, overwrite diffing, cancel reporting, comparing manifests, formatting. This is the part the unit tests cover. |
 | `Sources/App/Shared/Adb/RemoteBrowserSheet.swift` | Shared Finder-style Android file browser sheet with Refresh and optional `directoriesOnly` mode. |
@@ -22,7 +22,7 @@ The four modules are adbpull, the pull-only Android transfer window; adbpush, th
 | `Sources/App/Modules/AdbPull/TransferEngine.swift` | Checks before copying (does the origin exist, how big is it, is there room, are the filenames NTFS-safe), then runs the pull without nesting folders. |
 | `Sources/App/Modules/AdbPush/AdbPushWindowController.swift` | The push-only adbpush window, overwrite and filename warnings, and `Quit adbpush`. |
 | `Sources/App/Modules/AdbPush/PushEngine.swift` | Push preflight checks (size, device free space, existing overwrites, filename scan), per-file `adb push` with exact cancel state, and reverse SHA-256 verification. |
-| `Sources/App/Modules/Config/ConfigModule.swift` | The Config window (App icon: Auto, Dark, Light, plus Start on login), appearance observers, and Dock icon rendering. |
+| `Sources/App/Modules/Config/ConfigModule.swift` | The Config window (Modules selector, App icon: Auto, Dark, Light, plus Start on login), appearance observers, and Dock icon rendering. |
 | `Sources/Ext/FinderSync.swift` | The sandboxed Finder extension that implements the four right-click actions. |
 | `Sources/Ext/main.m` | The extension entry point. It just calls `NSExtensionMain`. |
 | `Resources/AppIcon*.icns` and `Resources/Assets.car` | The dark and light app icons, with a full-bleed Light, Dark and Tintable asset catalog. Dark is the default. See [icons.md](icons.md). |
@@ -49,6 +49,8 @@ The lifecycle rules are simple, and they are what make the two tools feel indepe
 - **Quit pathcop** disables and stops only the Finder extension and hides the pathcop window. adbpull and the app itself keep running. Reopening pathcop from the menu bar re-enables the extension.
 - **Quit adbpull** cancels any active transfer, after asking first if one is running, resets adbpull, and hides only its window. pathcop and the Finder extension are unaffected.
 - When every window is hidden, the app drops to accessory mode: no Dock icon, but the menu bar item and any background work stay alive.
+- **Config** (`Modules`) lets you enable or disable `adbpull`, `adbpush` and `pathcop` individually, persisted as `module.<id>.enabled` (all default to `true`). `Config` itself is always available. Disabling a module hides it from the menu bar, closes its window, cancels active work after asking, and stops its background activity without erasing its preferences. For `pathcop`, `enabled: false` is written into `prefs.json` and the extension stops watching volumes immediately without restarting Finder.
+
 - **Quit all**, or `Cmd+Q`, checks whether any module has active work. If a pull or push is running, it asks before cancelling anything. On an explicit quit, as opposed to logout or reboot, pathcop disables and stops the Finder extension.
 
 One boundary is absolute: all `adb` work runs in the host app, under `Sources/App/Shared/Adb/`, `Sources/App/Modules/AdbPull/` and `Sources/App/Modules/AdbPush/`. The sandboxed Finder extension never runs `adb`.

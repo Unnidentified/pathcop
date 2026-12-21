@@ -63,7 +63,7 @@ The menu bar menu has `adbpull`, `adbpush`, `pathcop`, `Config` and `Quit all`.
 
 Closing a window only hides that window. The other tools keep working, and an Android pull or push already running keeps going in the background. To stop one tool, use **Quit adbpull**, **Quit adbpush** or **Quit pathcop** inside its window. **Quit all**, or `Cmd+Q`, quits the whole app.
 
-Config is where the App icon setting (Auto, Dark or Light) and Start on login live. Opening pathp.app itself shows Config. Starting on login does not pop a window open, it just puts the icon in the menu bar.
+Config is where the **Modules** selector (`adbpull`, `adbpush`, `pathcop`), the App icon setting (Auto, Dark or Light) and Start on login live. Every module is enabled by default; unchecking one removes it from the menu bar, closes its window and stops its background work immediately without resetting its saved paths or preferences. Opening pathp.app itself shows Config. Starting on login does not pop a window open, it just puts the icon in the menu bar.
 
 In both Android windows, the file browser has its own Refresh button. **Maintain folder-structure** is on by default and keeps the origin folder inside the destination when copying a folder. Turn it off if you want the folder contents copied into the destination without nesting. `adbpush` warns before overwriting existing files on the device, never deletes anything on the phone, and does not offer Preserve timestamps because `adb push` has no `-a` flag.
 
