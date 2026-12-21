@@ -31,7 +31,7 @@ echo "==> checks"
 python3 scripts/check-style.py
 SDK=$(xcrun --show-sdk-path)
 mkdir -p build
-swiftc -sdk "$SDK" -o build/run-tests Sources/App/Modules/AdbPull/CoreLogic.swift Tests/run-tests.swift
+swiftc -sdk "$SDK" -o build/run-tests Sources/App/Shared/Adb/CoreLogic.swift Tests/run-tests.swift
 ./build/run-tests
 
 echo "==> build (arm64 + x86_64)"

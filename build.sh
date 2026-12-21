@@ -28,6 +28,7 @@ swiftc -target "$TARGET" -sdk "$SDK" -O -module-name pathp \
   -o build/pathp \
   Sources/App/main.swift \
   Sources/App/Core/*.swift \
+  Sources/App/Shared/Adb/*.swift \
   Sources/App/Modules/Pathcop/*.swift \
   Sources/App/Modules/AdbPull/*.swift \
   Sources/App/Modules/Config/*.swift \
