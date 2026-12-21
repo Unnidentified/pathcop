@@ -59,13 +59,13 @@ One manual step remains. Enable the right-click menu in **System Settings > Gene
 
 ## Using the menu bar icon
 
-The menu bar menu has `adbpull`, `pathcop`, `Config` and `Quit both`.
+The menu bar menu has `adbpull`, `adbpush`, `pathcop`, `Config` and `Quit all`.
 
-Closing a window only hides that window. The other tool keeps working, and an Android transfer already running keeps going in the background. To stop one tool, use **Quit pathcop** or **Quit adbpull** inside its window. **Quit both**, or `Cmd+Q`, quits the whole app.
+Closing a window only hides that window. The other tools keep working, and an Android pull or push already running keeps going in the background. To stop one tool, use **Quit adbpull**, **Quit adbpush** or **Quit pathcop** inside its window. **Quit all**, or `Cmd+Q`, quits the whole app.
 
 Config is where the App icon setting (Auto, Dark or Light) and Start on login live. Opening pathp.app itself shows Config. Starting on login does not pop a window open, it just puts the icon in the menu bar.
 
-In the adbpull window, the file browser has its own Refresh button. **Maintain folder-structure**, under Preserve timestamps, keeps the origin folder inside the destination when copying a folder. With it off, the folder contents are pulled into the destination without nesting.
+In both Android windows, the file browser has its own Refresh button. **Maintain folder-structure** keeps the origin folder inside the destination when copying a folder. With it off, the folder contents are copied into the destination without nesting. `adbpush` warns before overwriting existing files on the device, never deletes anything on the phone, and does not offer Preserve timestamps because `adb push` has no `-a` flag.
 
 ## Build from source
 

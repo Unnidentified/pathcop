@@ -217,4 +217,83 @@ final class AdbClient {
         let dirs = CoreLogic.parseRemoteDirectories(dirsRes.stdout)
         return (files, dirs)
     }
+
+    static func remoteAvailableBytes(
+        adbPath: String,
+        serial: String,
+        remotePath: String,
+        tracker: ProcessTracker
+    ) throws -> Int64? {
+        var probe = remotePath.isEmpty ? "/storage/emulated/0" : remotePath
+        for _ in 0..<8 {
+            let quoted = CoreLogic.shellQuote(probe)
+            let res = try runProcess(
+                executable: adbPath,
+                arguments: ["-s", serial, "shell", "df -k \(quoted) 2>/dev/null"],
+                tracker: tracker
+            )
+            if res.exitCode == 0, let bytes = CoreLogic.parseAndroidDfAvailableBytes(res.stdout) {
+                return bytes
+            }
+            if probe == "/" { break }
+            let parent = (probe as NSString).deletingLastPathComponent
+            probe = parent.isEmpty ? "/" : parent
+        }
+        return nil
+    }
+
+    static func remoteExistingFilePaths(
+        adbPath: String,
+        serial: String,
+        destinationRoot: String,
+        relPaths: [String],
+        tracker: ProcessTracker
+    ) throws -> [String] {
+        guard !relPaths.isEmpty else { return [] }
+        let kind = try remotePathKind(adbPath: adbPath, serial: serial, remotePath: destinationRoot)
+        guard case .directory = kind else {
+            return []
+        }
+
+        let quotedRoot = CoreLogic.shellQuote(destinationRoot)
+        let res = try runProcess(
+            executable: adbPath,
+            arguments: ["-s", serial, "shell", "cd \(quotedRoot) && find . -type f 2>/dev/null"],
+            tracker: tracker
+        )
+        if res.exitCode != 0 && res.stdout.isEmpty {
+            return []
+        }
+        let remotePaths = res.stdout
+            .components(separatedBy: .newlines)
+            .map { CoreLogic.normalizeRelativePath($0) }
+            .filter { !$0.isEmpty && $0 != "." }
+        return CoreLogic.computeOverwritePaths(localRelPaths: relPaths, remoteExistingPaths: remotePaths)
+    }
+
+    static func remoteCreateDirectories(
+        adbPath: String,
+        serial: String,
+        directories: [String],
+        tracker: ProcessTracker
+    ) throws {
+        guard !directories.isEmpty else { return }
+        // Batch mkdir -p in chunks to stay well under shell argument limits.
+        let chunkSize = 40
+        var start = 0
+        while start < directories.count {
+            let end = min(start + chunkSize, directories.count)
+            let quoted = directories[start..<end].map { CoreLogic.shellQuote($0) }.joined(separator: " ")
+            let res = try runProcess(
+                executable: adbPath,
+                arguments: ["-s", serial, "shell", "mkdir -p \(quoted)"],
+                tracker: tracker
+            )
+            if res.exitCode != 0 {
+                let err = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                throw AdbError.commandFailed("Failed to create folder on device: \(err.isEmpty ? res.stdout : err)")
+            }
+            start = end
+        }
+    }
 }

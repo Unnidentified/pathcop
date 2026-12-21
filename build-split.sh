@@ -22,11 +22,13 @@ build_one() {
     "build-${ARCH}/src/Shared/Adb" \
     "build-${ARCH}/src/Modules/Pathcop" \
     "build-${ARCH}/src/Modules/AdbPull" \
+    "build-${ARCH}/src/Modules/AdbPush" \
     "build-${ARCH}/src/Modules/Config"
   cp Sources/App/Core/*.swift "build-${ARCH}/src/Core/"
   cp Sources/App/Shared/Adb/*.swift "build-${ARCH}/src/Shared/Adb/"
   cp Sources/App/Modules/Pathcop/*.swift "build-${ARCH}/src/Modules/Pathcop/"
   cp Sources/App/Modules/AdbPull/*.swift "build-${ARCH}/src/Modules/AdbPull/"
+  cp Sources/App/Modules/AdbPush/*.swift "build-${ARCH}/src/Modules/AdbPush/"
   cp Sources/App/Modules/Config/*.swift "build-${ARCH}/src/Modules/Config/"
 
   swiftc -target "$TARGET" -sdk "$SDK" -O -parse-as-library -module-name pathpExtension \
@@ -48,6 +50,7 @@ build_one() {
     "build-${ARCH}/src/Shared/Adb/"*.swift \
     "build-${ARCH}/src/Modules/Pathcop/"*.swift \
     "build-${ARCH}/src/Modules/AdbPull/"*.swift \
+    "build-${ARCH}/src/Modules/AdbPush/"*.swift \
     "build-${ARCH}/src/Modules/Config/"*.swift \
     -framework Cocoa -framework ServiceManagement -framework UniformTypeIdentifiers
 

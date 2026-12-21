@@ -4,13 +4,14 @@ Start here if you are picking up work on pathp. This page is the short version: 
 
 ## What pathp is
 
-pathp ("path, paste": copy from a place, place in another) is a small native macOS menu bar app with two tools inside it:
+pathp ("path, paste": copy from a place, place in another) is a small native macOS menu bar app with isolated modules inside it:
 
-- **pathcop** adds Copy Path, Copy Tree, Copy Contents and Copy Filename to Finder's right-click menu. It is a sandboxed Finder Sync extension (`Sources/App/Modules/Pathcop/` for the settings window, `Sources/Ext/` for the extension itself).
 - **adbpull** (`Sources/App/Modules/AdbPull/`) pulls files and folders from a connected Android device over `adb`. It has a Finder-style browser, checks free space and NTFS-unfriendly filenames before copying, and can verify the copy with SHA-256.
+- **adbpush** (`Sources/App/Modules/AdbPush/`) pushes local files and folders to a connected Android device over `adb`. It checks device free space, warns before overwriting existing files, never deletes anything on the phone, reports exact state on cancel, and can verify the copy with SHA-256.
+- **pathcop** adds Copy Path, Copy Tree, Copy Contents and Copy Filename to Finder's right-click menu. It is a sandboxed Finder Sync extension (`Sources/App/Modules/Pathcop/` for the settings window, `Sources/Ext/` for the extension itself).
 - **Config** (`Sources/App/Modules/Config/`) is the small settings window: App icon (Auto, Dark or Light) and Start on login. It also keeps the Dock icon looking right in dark mode.
 
-The menu bar menu is `adbpull`, `pathcop`, a separator, `Config`, then `Quit both`. Each tool has its own window, and closing one window does not stop the other tool.
+The menu bar menu is `adbpull`, `adbpush`, `pathcop`, a separator, `Config`, then `Quit all`. Each tool has its own window, and closing one window does not stop the other tools. Shared `adb` helpers (device detection, remote browser, hashing, pure logic) live in `Sources/App/Shared/Adb/`.
 
 The app is built directly with `swiftc` and `clang`. There is no Xcode project and there are no third-party dependencies. The bundle identifiers are `com.gefaass.pathp` for the app and `com.gefaass.pathp.ext` for the Finder extension.
 
@@ -28,20 +29,20 @@ These are the ones that protect users or keep the app working. Please do not rel
 
 **Safety for the user's files**
 
-- Never delete or modify source files on the Android device. adbpull only reads from the phone.
-- Never silently rename NTFS-unfriendly filenames. Warn the user and let them decide.
-- Keep destination SHA-256 hashing single-stream and sequential, so external spinning hard drives do not thrash.
+- `adbpull` never modifies or deletes source files on the phone. `adbpush` writes only what its preflight listed and the user confirmed, never deletes anything on the device, and never overwrites silently.
+- Never silently rename NTFS-unfriendly or destination-unfriendly filenames. Warn the user and let them decide.
+- Keep Mac/destination SHA-256 hashing single-stream and sequential, so external spinning hard drives do not thrash.
 
 **Keeping the app fast and contained**
 
 - Keep the Finder right-click menu fast and non-blocking. No per-volume `stat()` or symlink resolution on the menu path, and keep the safety caps in `FinderSync.swift`.
-- Keep all `adb` subprocess work inside the host app (`Sources/App/Modules/AdbPull/`). The sandboxed Finder extension (`Sources/Ext/`) must never run `adb`.
-- Keep the modules under `Sources/App/Modules/` isolated behind `AppModule` in `Sources/App/Core/`. Modules should not reach into each other.
+- Keep all `adb` subprocess work inside the host app (`Sources/App/Shared/Adb/`, `Sources/App/Modules/AdbPull/`, `Sources/App/Modules/AdbPush/`). The sandboxed Finder extension (`Sources/Ext/`) must never run `adb`.
+- Keep the modules under `Sources/App/Modules/` isolated behind `AppModule` in `Sources/App/Core/`. Modules should not reach into each other directly; share common `adb` code through `Sources/App/Shared/Adb/`.
 
 **Compatibility**
 
 - Keep macOS 11.0 compatibility in `build.sh`, `build-split.sh`, `release.sh` and both `Info.plist` files. Gate newer APIs with `#available`.
-- Keep the pure adbpull logic (parsing, NTFS scanning, pull planning, manifest comparison) in `Sources/App/Modules/AdbPull/CoreLogic.swift`, covered by `Tests/run-tests.swift`.
+- Keep the pure `adb` logic (parsing, `df -k` parsing, NTFS scanning, pull planning, overwrite diffing, cancel reporting, manifest comparison) in `Sources/App/Shared/Adb/CoreLogic.swift`, covered by `Tests/run-tests.swift`.
 
 **How changes land**
 

@@ -200,6 +200,138 @@ final class Verifier {
         return CoreLogic.compareHashManifests(source: srcManifest, destination: dstManifest, expectedPaths: [fileName])
     }
 
+    static func verifyLocalToRemote(
+        adbPath: String,
+        serial: String,
+        localRootPath: String,
+        remoteRootPath: String,
+        expectedFiles: [RemoteFile],
+        tracker: ProcessTracker,
+        onProgress: @escaping (String, Double?) -> Void
+    ) throws -> VerificationReport {
+        if expectedFiles.isEmpty {
+            return VerificationReport(
+                totalExpected: 0,
+                matched: 0,
+                missing: [],
+                extra: [],
+                mismatched: [],
+                sourceMalformed: 0,
+                destMalformed: 0
+            )
+        }
+
+        let sortedExpected = expectedFiles.sorted {
+            CoreLogic.normalizeRelativePath($0.relPath) < CoreLogic.normalizeRelativePath($1.relPath)
+        }
+        let totalBytes = sortedExpected.reduce(Int64(0)) { $0 + $1.sizeBytes }
+
+        var localHashes: [String: String] = [:]
+        var localError: Error?
+        var remoteHashes: [String: String] = [:]
+        var remoteMalformed = 0
+        var remoteError: Error?
+
+        let stateLock = NSLock()
+        var remoteFinished = false
+        let group = DispatchGroup()
+
+        // Hash only the pushed files on the device so unrelated existing phone files are never touched or flagged.
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let quotedRoot = CoreLogic.shellQuote(remoteRootPath)
+                let chunkSize = 40
+                var start = 0
+                while start < sortedExpected.count {
+                    if tracker.isCancelled { throw AdbError.cancelled }
+                    let end = min(start + chunkSize, sortedExpected.count)
+                    let args = sortedExpected[start..<end].map {
+                        CoreLogic.shellQuote("./" + CoreLogic.normalizeRelativePath($0.relPath))
+                    }.joined(separator: " ")
+                    let cmd = "cd \(quotedRoot) && sha256sum \(args)"
+                    let res = try AdbClient.runProcess(
+                        executable: adbPath,
+                        arguments: ["-s", serial, "shell", cmd],
+                        tracker: tracker
+                    )
+                    if res.exitCode != 0 && res.stdout.isEmpty {
+                        let err = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                        throw AdbError.commandFailed("Phone SHA-256 failed: \(err)")
+                    }
+                    let parsed = CoreLogic.parseSha256Manifest(res.stdout)
+                    remoteMalformed += parsed.malformedLines
+                    for (k, v) in parsed.hashes {
+                        remoteHashes[k] = v
+                    }
+                    start = end
+                }
+            } catch {
+                remoteError = error
+            }
+            stateLock.lock()
+            remoteFinished = true
+            stateLock.unlock()
+            group.leave()
+        }
+
+        // Sequential single-stream SHA-256 on the Mac origin to avoid thrashing external HDDs.
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: readBufferSize)
+                defer { buffer.deallocate() }
+                var hashedBytes: Int64 = 0
+                var hashedFiles = 0
+                let totalFiles = sortedExpected.count
+                let startTime = Date()
+                var lastReport = Date.distantPast
+
+                for entry in sortedExpected {
+                    if tracker.isCancelled { throw AdbError.cancelled }
+                    let normRel = CoreLogic.normalizeRelativePath(entry.relPath)
+                    let full = "\(localRootPath)/\(normRel)"
+                    guard FileManager.default.fileExists(atPath: full) else { continue }
+                    let digest = try sha256File(path: full, buffer: buffer, tracker: tracker) { chunkBytes in
+                        hashedBytes += Int64(chunkBytes)
+                        let now = Date()
+                        if now.timeIntervalSince(lastReport) >= 0.35 {
+                            lastReport = now
+                            let elapsed = max(now.timeIntervalSince(startTime), 0.1)
+                            let speed = Double(hashedBytes) / elapsed
+                            let frac = totalBytes > 0 ? min(Double(hashedBytes) / Double(totalBytes), 1.0) : nil
+                            let msg = "Verifying SHA-256: \(hashedFiles)/\(totalFiles) files, \(CoreLogic.formatBytes(hashedBytes)) / \(CoreLogic.formatBytes(totalBytes)) (\(CoreLogic.formatSpeed(speed)))"
+                            onProgress(msg, frac)
+                        }
+                    }
+                    hashedFiles += 1
+                    localHashes[normRel] = digest
+                }
+
+                stateLock.lock()
+                let doneOnPhone = remoteFinished
+                stateLock.unlock()
+                if !doneOnPhone && !tracker.isCancelled {
+                    onProgress("Waiting for phone SHA-256 to finish...", nil)
+                }
+            } catch {
+                localError = error
+            }
+            group.leave()
+        }
+
+        group.wait()
+
+        if tracker.isCancelled { throw AdbError.cancelled }
+        if let err = remoteError { throw err }
+        if let err = localError { throw err }
+
+        let srcManifest = ParsedManifest(hashes: localHashes, malformedLines: 0, duplicatePaths: [])
+        let dstManifest = ParsedManifest(hashes: remoteHashes, malformedLines: remoteMalformed, duplicatePaths: [])
+        let expectedSet = Set(sortedExpected.map { CoreLogic.normalizeRelativePath($0.relPath) })
+        return CoreLogic.compareHashManifests(source: srcManifest, destination: dstManifest, expectedPaths: expectedSet)
+    }
+
     private static func hashRemoteParallel(
         adbPath: String,
         serial: String,

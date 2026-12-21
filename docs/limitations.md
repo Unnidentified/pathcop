@@ -15,11 +15,13 @@ The known limits of pathp, grouped by area. A few of these are deliberate trade-
 - **The Finder extension may need a manual toggle.** Registering it with `pluginkit -e use` is not always enough. macOS may still ask you to enable pathp once under **System Settings > General > Login Items & Extensions > Finder Extensions**.
 - **The Finder icon is static when pathp is not running.** While pathp runs, the app icon follows your Auto, Dark or Light setting. When it is not running, Finder shows the bundled `AppIcon.icns`, which is the dark version.
 
-## adbpull and Android
+## adbpull, adbpush and Android
 
-- **`adb` is not bundled.** adbpull looks for `adb` on your `PATH` and in the usual install folders (`~/Downloads/platform-tools/adb`, `/opt/homebrew/bin/adb`, `/usr/local/bin/adb`, the Android SDK). Install Android Platform Tools separately if you do not have it.
-- **NTFS-unfriendly filenames are never renamed for you.** If a path contains `<>:"\|?*` or ends with a dot or a space, adbpull warns you before copying and lets you continue or cancel. Your filenames stay exactly as they are on the phone.
-- **The phone is read-only.** adbpull never deletes or modifies source files on the Android device.
+- **`adb` is not bundled.** Both modules look for `adb` on your `PATH` and in the usual install folders (`~/Downloads/platform-tools/adb`, `/opt/homebrew/bin/adb`, `/usr/local/bin/adb`, the Android SDK). Install Android Platform Tools separately if you do not have it.
+- **Unfriendly filenames are never renamed for you.** If a path contains `<>:"\|?*` or ends with a dot or a space, pathp warns you before copying and lets you continue or cancel. Your filenames stay exactly as they are.
+- **Direction safety:** `adbpull` never modifies or deletes anything on the Android device. `adbpush` writes only the files its preflight listed and you confirmed, never deletes anything on the phone, and does not offer **Preserve timestamps** because `adb push` has no `-a` flag.
+- **macOS `.DS_Store` files are skipped on push.** Other dotfiles (such as `.nomedia`) are pushed if present so Android MediaStore behavior stays predictable.
+- **Standalone cask:** `adbpush` is bundled inside `pathp` only (no separate standalone cask).
 
 ## Testing
 

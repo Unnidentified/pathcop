@@ -6,6 +6,7 @@ import Cocoa
 let coordinator = AppCoordinator(
     primaryModules: [
         AdbPullWindowController(),
+        AdbPushWindowController(),
         PathcopModule()
     ],
     utilityModules: [
