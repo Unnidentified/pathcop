@@ -79,6 +79,25 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
         refreshDevices()
     }
 
+    func disableModule() {
+        cancelActiveWork()
+        isRunning = false
+        devices = []
+        selectedSerial = nil
+        if let bar = progressBar {
+            bar.stopAnimation(nil)
+            bar.isHidden = true
+        }
+        if statusLabel != nil {
+            setStatus(currentIdleHintText, isError: false)
+        }
+        if window != nil {
+            updateControls()
+            window?.orderOut(nil)
+        }
+        onWindowStateChanged?()
+    }
+
     func cancelActiveWork() {
         if isRunning {
             tracker.cancelAll()

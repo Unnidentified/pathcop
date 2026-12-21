@@ -12,7 +12,7 @@ class FinderSync: FIFinderSync {
     private let maxContentFiles = 200
     private let maxContentBytes = 1_000_000
 
-    private var prefs: (copyPath: Bool, copyTree: Bool, copyContents: Bool, copyFilename: Bool, filenameKeepExtension: Bool) {
+    private var prefs: (enabled: Bool, copyPath: Bool, copyTree: Bool, copyContents: Bool, copyFilename: Bool, filenameKeepExtension: Bool) {
         let fm = FileManager.default
         let support = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
         var url = support.appendingPathComponent("pathp/prefs.json")
@@ -28,11 +28,12 @@ class FinderSync: FIFinderSync {
         }
         if let data = try? Data(contentsOf: url),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Bool] {
-            return (obj["copyPath"] ?? true, obj["copyTree"] ?? true,
+            return (obj["enabled"] ?? true,
+                    obj["copyPath"] ?? true, obj["copyTree"] ?? true,
                     obj["copyContents"] ?? true, obj["copyFilename"] ?? true,
                     obj["filenameKeepExtension"] ?? true)
         }
-        return (true, true, true, true, true)
+        return (true, true, true, true, true, true)
     }
 
     private func menuIcon(_ name: String) -> NSImage? {
@@ -82,10 +83,14 @@ class FinderSync: FIFinderSync {
 
     override init() {
         super.init()
-        // Register "/" synchronously so the boot volume works immediately,
-        // then scan external volume subdirectories on the background queue.
-        FIFinderSyncController.default().directoryURLs = [URL(fileURLWithPath: "/")]
-        refreshDirectoryURLs()
+        if prefs.enabled {
+            // Register "/" synchronously so the boot volume works immediately,
+            // then scan external volume subdirectories on the background queue.
+            FIFinderSyncController.default().directoryURLs = [URL(fileURLWithPath: "/")]
+            refreshDirectoryURLs()
+        } else {
+            FIFinderSyncController.default().directoryURLs = []
+        }
 
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification,
@@ -93,7 +98,11 @@ class FinderSync: FIFinderSync {
                      NSWorkspace.didRenameVolumeNotification] {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 guard let self = self else { return }
-                self.refreshDirectoryURLs()
+                if self.prefs.enabled {
+                    self.refreshDirectoryURLs()
+                } else {
+                    FIFinderSyncController.default().directoryURLs = []
+                }
             }
             volumeObservers.append(token)
         }
@@ -174,16 +183,21 @@ class FinderSync: FIFinderSync {
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
+        let flags = prefs
+        let menu = NSMenu(title: "")
+        guard flags.enabled else {
+            FIFinderSyncController.default().directoryURLs = []
+            return menu
+        }
+
         // Cheap check first: a drive mounted since the last refresh must show
         // up in this menu, not the next one.
         refreshDirectoryURLsIfStale()
 
-        let menu = NSMenu(title: "")
         switch menuKind {
         case .contextualMenuForItems,
              .contextualMenuForContainer,
              .contextualMenuForSidebar:
-            let flags = prefs
             if flags.copyPath {
                 let item = NSMenuItem(title: "Copy Path", action: #selector(copyPathClicked(_:)), keyEquivalent: "")
                 item.image = menuIcon("doc.on.doc")

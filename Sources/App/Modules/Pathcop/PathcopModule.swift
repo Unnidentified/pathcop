@@ -18,11 +18,24 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
     }
 
     private struct Prefs: Codable {
+        var enabled: Bool = true
         var copyPath: Bool = true
         var copyTree: Bool = true
         var copyContents: Bool = true
         var copyFilename: Bool = true
         var filenameKeepExtension: Bool = true
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? true
+            self.copyPath = (try? c.decode(Bool.self, forKey: .copyPath)) ?? true
+            self.copyTree = (try? c.decode(Bool.self, forKey: .copyTree)) ?? true
+            self.copyContents = (try? c.decode(Bool.self, forKey: .copyContents)) ?? true
+            self.copyFilename = (try? c.decode(Bool.self, forKey: .copyFilename)) ?? true
+            self.filenameKeepExtension = (try? c.decode(Bool.self, forKey: .filenameKeepExtension)) ?? true
+        }
     }
 
     var isWindowVisible: Bool {
@@ -30,11 +43,26 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
     }
 
     func start() {
-        let initial = loadPrefs()
-        if !FileManager.default.fileExists(atPath: prefsURL.path) {
-            savePrefs(initial)
-        }
+        var initial = loadPrefs()
+        initial.enabled = true
+        savePrefs(initial)
         enableExtension()
+    }
+
+    func enableModule() {
+        var prefs = loadPrefs()
+        prefs.enabled = true
+        savePrefs(prefs)
+        enableExtension()
+    }
+
+    func disableModule() {
+        var prefs = loadPrefs()
+        prefs.enabled = false
+        savePrefs(prefs)
+        disableAndStopExtension(wait: false)
+        window?.orderOut(nil)
+        onWindowStateChanged?()
     }
 
     func showWindow() {
@@ -51,8 +79,8 @@ final class PathcopModule: NSObject, NSWindowDelegate, AppModule {
     }
 
     func stopForAppTermination(isSystemShutdown: Bool) {
-        // Leave the extension enabled during logout/reboot. When the user
-        // explicitly quits, disable and stop the extension process so
+        // Leave the extension enabled during logout/reboot (if module is enabled).
+        // When the user explicitly quits, disable and stop the extension process so
         // the Finder context menu disappears right away.
         guard !isSystemShutdown else { return }
         disableAndStopExtension(wait: true)

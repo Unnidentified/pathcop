@@ -10,6 +10,8 @@ protocol AppModule: AnyObject {
 
     func start()
     func showWindow()
+    func enableModule()
+    func disableModule()
     func cancelActiveWork()
     func stopForAppTermination(isSystemShutdown: Bool)
 }
@@ -17,8 +19,21 @@ protocol AppModule: AnyObject {
 extension AppModule {
     var hasActiveWork: Bool { false }
     var activeWorkQuitWarning: String? { nil }
+    func enableModule() {}
+    func disableModule() {}
     func cancelActiveWork() {}
     func stopForAppTermination(isSystemShutdown: Bool) {}
+}
+
+struct ModuleDescriptor {
+    let id: String
+    let title: String
+    let isEnabled: Bool
+}
+
+protocol ModuleToggleHost: AnyObject {
+    func primaryModuleDescriptors() -> [ModuleDescriptor]
+    func setPrimaryModule(_ id: String, enabled: Bool) -> Bool
 }
 
 enum AppActivationHelper {

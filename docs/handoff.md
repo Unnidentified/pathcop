@@ -9,7 +9,7 @@ pathp ("path, paste": copy from a place, place in another) is a small native mac
 - **adbpull** (`Sources/App/Modules/AdbPull/`) pulls files and folders from a connected Android device over `adb`. It has a Finder-style browser, checks free space and NTFS-unfriendly filenames before copying, and can verify the copy with SHA-256.
 - **adbpush** (`Sources/App/Modules/AdbPush/`) pushes local files and folders to a connected Android device over `adb`. It checks device free space, warns before overwriting existing files, never deletes anything on the phone, reports exact state on cancel, and can verify the copy with SHA-256.
 - **pathcop** adds Copy Path, Copy Tree, Copy Contents and Copy Filename to Finder's right-click menu. It is a sandboxed Finder Sync extension (`Sources/App/Modules/Pathcop/` for the settings window, `Sources/Ext/` for the extension itself).
-- **Config** (`Sources/App/Modules/Config/`) is the small settings window: App icon (Auto, Dark or Light) and Start on login. It also keeps the Dock icon looking right in dark mode.
+- **Config** (`Sources/App/Modules/Config/`) is the small settings window: Modules selector (`adbpull`, `adbpush`, `pathcop`), App icon (Auto, Dark or Light) and Start on login. It also keeps the Dock icon looking right in dark mode.
 
 The menu bar menu is `adbpull`, `adbpush`, `pathcop`, a separator, `Config`, then `Quit all`. Each tool has its own window, and closing one window does not stop the other tools. Shared `adb` helpers (device detection, remote browser, hashing, pure logic) live in `Sources/App/Shared/Adb/`.
 
@@ -37,7 +37,7 @@ These are the ones that protect users or keep the app working. Please do not rel
 
 - Keep the Finder right-click menu fast and non-blocking. No per-volume `stat()` or symlink resolution on the menu path, and keep the safety caps in `FinderSync.swift`.
 - Keep all `adb` subprocess work inside the host app (`Sources/App/Shared/Adb/`, `Sources/App/Modules/AdbPull/`, `Sources/App/Modules/AdbPush/`). The sandboxed Finder extension (`Sources/Ext/`) must never run `adb`.
-- Keep the modules under `Sources/App/Modules/` isolated behind `AppModule` in `Sources/App/Core/`. Modules should not reach into each other directly; share common `adb` code through `Sources/App/Shared/Adb/`.
+- Keep the modules under `Sources/App/Modules/` isolated behind `AppModule` in `Sources/App/Core/`. Modules should not reach into each other directly; `AppCoordinator` owns which modules are enabled (`module.<id>.enabled`) and shared `adb` code lives in `Sources/App/Shared/Adb/`.
 
 **Compatibility**
 
