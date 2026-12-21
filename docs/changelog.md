@@ -20,15 +20,15 @@ From 2.2 onwards, each entry is written in the release description template from
 
 | Menu bar | Native Bauhaus glyph |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/menubar.png" width="204" alt="Menu bar dropdown with adbpull, adbpush, pathcop, Config, and Quit all" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/menubar-icon.png" width="360" alt="Native Bauhaus template menu bar glyph on dark and light bars" /> |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/menubar.png" width="212" alt="Menu bar dropdown with adbpull, adbpush, pathcop, Config, and Quit all" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/menubar-icon.png" width="360" alt="Native Bauhaus template menu bar glyph on dark and light bars" /> |
 
 | `Config` window | `pathcop` window |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/config.png" width="440" alt="Config window with Modules selector, App icon, and Start on login" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/pathcop.png" width="440" alt="pathcop window without Start on login" /> |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/config.png" width="400" alt="Config window with Modules selector, App icon, and Start on login" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/pathcop.png" width="400" alt="pathcop window without Start on login" /> |
 
 | `adbpull` window | `adbpush` window |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpull.png" width="440" alt="adbpull window with Maintain folder-structure on by default and no swap button" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpush.png" width="440" alt="adbpush window with Maintain folder-structure on by default and Verify SHA-256" /> |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpull.png" width="400" alt="adbpull window with Maintain folder-structure on by default and no swap button" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpush.png" width="400" alt="adbpush window with Maintain folder-structure on by default and Verify SHA-256" /> |
 
 #### repo-changes:
 * feat: add module enable selector to Config by @Unnidentified in [#53](https://github.com/Unnidentified/pathp/pull/53)
