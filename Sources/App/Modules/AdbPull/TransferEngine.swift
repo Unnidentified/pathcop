@@ -174,7 +174,14 @@ final class TransferEngine {
         onProgress(TransferProgress(
             phase: "Pulling",
             fraction: totalBytes > 0 ? 0.0 : nil,
-            detail: "Pulling 0/\(totalFiles) files, 0 B / \(CoreLogic.formatBytes(totalBytes))..."
+            detail: CoreLogic.formatTransferStatus(
+                phase: "Pulling",
+                completedFiles: 0,
+                totalFiles: totalFiles,
+                completedBytes: 0,
+                totalBytes: totalBytes,
+                speedBytesPerSec: nil
+            )
         ))
 
         // Background progress poller checks bytes written on expected destination paths.
@@ -186,7 +193,14 @@ final class TransferEngine {
             let elapsed = max(Date().timeIntervalSince(startTime), 0.1)
             let speed = Double(snap.bytes) / elapsed
             let frac = totalBytes > 0 ? min(Double(snap.bytes) / Double(totalBytes), 1.0) : nil
-            let detail = "Pulling \(snap.files)/\(totalFiles) files, \(CoreLogic.formatBytes(snap.bytes)) / \(CoreLogic.formatBytes(totalBytes)) (\(CoreLogic.formatSpeed(speed)))"
+            let detail = CoreLogic.formatTransferStatus(
+                phase: "Pulling",
+                completedFiles: snap.files,
+                totalFiles: totalFiles,
+                completedBytes: snap.bytes,
+                totalBytes: totalBytes,
+                speedBytesPerSec: speed
+            )
             onProgress(TransferProgress(phase: "Pulling", fraction: frac, detail: detail))
         }
         pollTimer.resume()

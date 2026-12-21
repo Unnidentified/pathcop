@@ -231,7 +231,14 @@ final class PushEngine {
             onProgress(PushProgress(
                 phase: "Pushing",
                 fraction: frac,
-                detail: "Pushing \(idx)/\(totalFiles) files, \(CoreLogic.formatBytes(completedBytes)) / \(CoreLogic.formatBytes(totalBytes)) (\(CoreLogic.formatSpeed(speed)))"
+                detail: CoreLogic.formatTransferStatus(
+                    phase: "Pushing",
+                    completedFiles: idx,
+                    totalFiles: totalFiles,
+                    completedBytes: completedBytes,
+                    totalBytes: totalBytes,
+                    speedBytesPerSec: speed
+                )
             ))
 
             let localItem = "\(preflight.localRootPath)/\(file.relPath)"

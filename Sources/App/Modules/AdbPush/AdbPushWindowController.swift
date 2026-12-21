@@ -233,6 +233,10 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
         status.frame = NSRect(x: 20, y: 56, width: 300, height: 74)
         status.font = .systemFont(ofSize: 11)
         status.textColor = .secondaryLabelColor
+        status.maximumNumberOfLines = 4
+        status.cell?.truncatesLastVisibleLine = true
+        status.setAccessibilityLabel("Transfer status")
+        status.setAccessibilityValue(CoreLogic.accessibleStatusText(currentIdleHintText))
         cv.addSubview(status)
         self.statusLabel = status
 
@@ -620,6 +624,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
     private func setStatus(_ text: String, isError: Bool) {
         statusLabel.stringValue = text
         statusLabel.textColor = isError ? .systemRed : .secondaryLabelColor
+        statusLabel.setAccessibilityValue(CoreLogic.accessibleStatusText(text))
     }
 
     private func finishPush(message: String, isError: Bool) {

@@ -598,4 +598,44 @@ enum CoreLogic {
         }
         return String(format: "%.1f MB/s", mb)
     }
+
+    static func formatTransferStatus(
+        phase: String,
+        completedFiles: Int,
+        totalFiles: Int,
+        completedBytes: Int64,
+        totalBytes: Int64,
+        speedBytesPerSec: Double?
+    ) -> String {
+        let top = "\(phase) \(completedFiles)/\(totalFiles) files"
+        let bytes = "\(formatBytes(completedBytes)) / \(formatBytes(totalBytes))"
+        if let speed = speedBytesPerSec {
+            return "\(top)\n\(bytes) (\(formatSpeed(speed)))"
+        }
+        return "\(top)\n\(bytes)"
+    }
+
+    static func formatVerifyStatus(
+        completedFiles: Int?,
+        totalFiles: Int?,
+        completedBytes: Int64,
+        totalBytes: Int64,
+        speedBytesPerSec: Double
+    ) -> String {
+        let top: String
+        if let done = completedFiles, let total = totalFiles {
+            top = "Verifying SHA-256: \(done)/\(total) files"
+        } else {
+            top = "Verifying SHA-256"
+        }
+        return "\(top)\n\(formatBytes(completedBytes)) / \(formatBytes(totalBytes)) (\(formatSpeed(speedBytesPerSec)))"
+    }
+
+    static func accessibleStatusText(_ text: String) -> String {
+        let lines = text
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return lines.joined(separator: ", ")
+    }
 }

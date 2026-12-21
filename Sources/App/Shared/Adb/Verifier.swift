@@ -162,7 +162,13 @@ final class Verifier {
                             let elapsed = max(now.timeIntervalSince(startTime), 0.1)
                             let speed = Double(hashedBytes) / elapsed
                             let frac = expectedSize > 0 ? min(Double(hashedBytes) / Double(expectedSize), 1.0) : nil
-                            let msg = "Verifying SHA-256: \(CoreLogic.formatBytes(hashedBytes)) / \(CoreLogic.formatBytes(expectedSize)) (\(CoreLogic.formatSpeed(speed)))"
+                            let msg = CoreLogic.formatVerifyStatus(
+                                completedFiles: nil,
+                                totalFiles: nil,
+                                completedBytes: hashedBytes,
+                                totalBytes: expectedSize,
+                                speedBytesPerSec: speed
+                            )
                             onProgress(msg, frac)
                         }
                     }
@@ -300,7 +306,13 @@ final class Verifier {
                             let elapsed = max(now.timeIntervalSince(startTime), 0.1)
                             let speed = Double(hashedBytes) / elapsed
                             let frac = totalBytes > 0 ? min(Double(hashedBytes) / Double(totalBytes), 1.0) : nil
-                            let msg = "Verifying SHA-256: \(hashedFiles)/\(totalFiles) files, \(CoreLogic.formatBytes(hashedBytes)) / \(CoreLogic.formatBytes(totalBytes)) (\(CoreLogic.formatSpeed(speed)))"
+                            let msg = CoreLogic.formatVerifyStatus(
+                        completedFiles: hashedFiles,
+                        totalFiles: totalFiles,
+                        completedBytes: hashedBytes,
+                        totalBytes: totalBytes,
+                        speedBytesPerSec: speed
+                    )
                             onProgress(msg, frac)
                         }
                     }
@@ -409,7 +421,13 @@ final class Verifier {
                     let elapsed = max(now.timeIntervalSince(startTime), 0.1)
                     let speed = Double(hashedBytes) / elapsed
                     let frac = totalBytes > 0 ? min(Double(hashedBytes) / Double(totalBytes), 1.0) : nil
-                    let msg = "Verifying SHA-256: \(hashedFiles)/\(totalFiles) files, \(CoreLogic.formatBytes(hashedBytes)) / \(CoreLogic.formatBytes(totalBytes)) (\(CoreLogic.formatSpeed(speed)))"
+                    let msg = CoreLogic.formatVerifyStatus(
+                        completedFiles: hashedFiles,
+                        totalFiles: totalFiles,
+                        completedBytes: hashedBytes,
+                        totalBytes: totalBytes,
+                        speedBytesPerSec: speed
+                    )
                     onProgress(msg, frac)
                 }
             }

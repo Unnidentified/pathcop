@@ -107,6 +107,48 @@ func testShellQuoteAndFormatting() {
     expect(CoreLogic.formatBytes(512) == "512 B", "formatBytes B failed")
     expect(CoreLogic.formatBytes(1024 * 1024 * 100) == "100.0 MB", "formatBytes MB failed")
     expect(CoreLogic.formatSpeed(75.5 * 1024 * 1024) == "75.5 MB/s", "formatSpeed failed")
+
+    let pushStatus = CoreLogic.formatTransferStatus(
+        phase: "Pushing",
+        completedFiles: 803,
+        totalFiles: 1472,
+        completedBytes: 17577153003,
+        totalBytes: 35197257809,
+        speedBytesPerSec: 40.8 * 1024 * 1024
+    )
+    expect(pushStatus.components(separatedBy: "\n").count == 2, "push status should be 2 lines: \(pushStatus)")
+    expect(pushStatus.hasPrefix("Pushing 803/1472 files\n"), "push status line 1 mismatch: \(pushStatus)")
+    expect(pushStatus.hasSuffix("(40.8 MB/s)"), "push status speed mismatch: \(pushStatus)")
+
+    let initialPull = CoreLogic.formatTransferStatus(
+        phase: "Pulling",
+        completedFiles: 0,
+        totalFiles: 1472,
+        completedBytes: 0,
+        totalBytes: 35197257809,
+        speedBytesPerSec: nil
+    )
+    expect(initialPull.hasPrefix("Pulling 0/1472 files\n0 B / "), "initial pull status mismatch: \(initialPull)")
+
+    let verifyStatus = CoreLogic.formatVerifyStatus(
+        completedFiles: 1255,
+        totalFiles: 1472,
+        completedBytes: 28217935790,
+        totalBytes: 35197257809,
+        speedBytesPerSec: 1495.8 * 1024 * 1024
+    )
+    expect(verifyStatus.hasPrefix("Verifying SHA-256: 1255/1472 files\n"), "verify status line 1 mismatch: \(verifyStatus)")
+    expect(verifyStatus.hasSuffix("(1495.8 MB/s)"), "verify status speed mismatch: \(verifyStatus)")
+
+    let singleVerify = CoreLogic.formatVerifyStatus(
+        completedFiles: nil,
+        totalFiles: nil,
+        completedBytes: 512,
+        totalBytes: 1024,
+        speedBytesPerSec: 12 * 1024
+    )
+    expect(singleVerify == "Verifying SHA-256\n512 B / 1.0 KB (12 KB/s)", "single verify status mismatch: \(singleVerify)")
+    expect(CoreLogic.accessibleStatusText(pushStatus).contains("Pushing 803/1472 files, ") && !CoreLogic.accessibleStatusText(pushStatus).contains("\n"), "accessible status mismatch")
 }
 
 func testParseRemoteEntriesAndPathKind() {
