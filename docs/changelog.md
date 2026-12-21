@@ -4,6 +4,52 @@ What changed in each release of pathp (formerly pathcop), newest first.
 
 From 2.2 onwards, each entry is written in the release description template from [releasing.md](releasing.md): app-specific changes first, visual evidence in the middle when there is something to show, then the full repo-changes list and the compare link. That is deliberate. The entry here is the text that becomes the GitHub Release description, so the two never drift apart. Older entries keep the format they shipped with.
 
+## 2.3
+
+#### app-specific:
+- Added the isolated `adbpush` module for pushing Mac files or folders to Android with device free-space checks, explicit overwrite warnings, filename compatibility warnings, exact cancel state reporting, no deletion on the device, and reverse SHA-256 verification ([#48](https://github.com/Unnidentified/pathp/pull/48), [#49](https://github.com/Unnidentified/pathp/pull/49))
+- Renamed `Theme` to `Config`, moved `Start on login` into `Config`, added per-module enable/disable checkboxes (`adbpull`, `adbpush`, `pathcop`) that stop background work immediately and update Finder without a restart, and renamed `Quit both` to `Quit all` ([#35](https://github.com/Unnidentified/pathp/pull/35), [#49](https://github.com/Unnidentified/pathp/pull/49), [#53](https://github.com/Unnidentified/pathp/pull/53))
+- Clicking `pathp.app` now opens `Config` instead of `pathcop`, while login-item launches stay silently in the menu bar ([#36](https://github.com/Unnidentified/pathp/pull/36))
+- Replaced the `doc.on.doc` menu bar icon with a native Bauhaus template glyph derived from the app icon ([#42](https://github.com/Unnidentified/pathp/pull/42))
+- Fixed black side bars on the `pathp.app` icon preview in Finder by rebuilding `Resources/Assets.car` from a full-bleed Light/Dark/Tintable `AppIcon.icon` bundle ([#41](https://github.com/Unnidentified/pathp/pull/41))
+- Added **Maintain folder-structure** (now on by default in both `adbpull` and `adbpush`) and added a **Refresh** button to the Android file browser sheet ([#38](https://github.com/Unnidentified/pathp/pull/38), [#39](https://github.com/Unnidentified/pathp/pull/39), [#52](https://github.com/Unnidentified/pathp/pull/52))
+- Removed the pull-direction swap button from `adbpull` (keeping hand-typed wrong-direction validation) and shortened the unauthorized status text to `Device <serial> is unauthorized.` ([#34](https://github.com/Unnidentified/pathp/pull/34), [#47](https://github.com/Unnidentified/pathp/pull/47))
+- Embedded `Casks/pathp.rb`, `Casks/adbpull.rb`, and `cask_renames.json` directly in this repository and retired `Unnidentified/homebrew-tap` ([#43](https://github.com/Unnidentified/pathp/pull/43))
+
+</br>
+
+| Menu bar | Native Bauhaus glyph |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/menubar.png" width="204" alt="Menu bar dropdown with adbpull, adbpush, pathcop, Config, and Quit all" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/menubar-icon.png" width="360" alt="Native Bauhaus template menu bar glyph on dark and light bars" /> |
+
+| `Config` window | `pathcop` window |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/config.png" width="440" alt="Config window with Modules selector, App icon, and Start on login" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/pathcop.png" width="440" alt="pathcop window without Start on login" /> |
+
+| `adbpull` window | `adbpush` window |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpull.png" width="440" alt="adbpull window with Maintain folder-structure on by default and no swap button" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.3/adbpush.png" width="440" alt="adbpush window with Maintain folder-structure on by default and Verify SHA-256" /> |
+
+#### repo-changes:
+* feat: add module enable selector to Config by @Unnidentified in [#53](https://github.com/Unnidentified/pathp/pull/53)
+* feat: maintain folder-structure on by default by @Unnidentified in [#52](https://github.com/Unnidentified/pathp/pull/52)
+* feat: add adbpush module and Quit all by @Unnidentified in [#49](https://github.com/Unnidentified/pathp/pull/49)
+* refactor: extract shared adb helpers by @Unnidentified in [#48](https://github.com/Unnidentified/pathp/pull/48)
+* chore: remove adbpull swap button by @Unnidentified in [#47](https://github.com/Unnidentified/pathp/pull/47)
+* docs: friendlier docs, release template by @Unnidentified in [#44](https://github.com/Unnidentified/pathp/pull/44)
+* feat: embed Homebrew cask in pathp repo by @Unnidentified in [#43](https://github.com/Unnidentified/pathp/pull/43)
+* feat: add native Bauhaus menu bar icon by @Unnidentified in [#42](https://github.com/Unnidentified/pathp/pull/42)
+* fix: fix app icon preview black side bars by @Unnidentified in [#41](https://github.com/Unnidentified/pathp/pull/41)
+* feat: add origin and destination swap button by @Unnidentified in [#40](https://github.com/Unnidentified/pathp/pull/40)
+* feat: add maintain folder-structure option by @Unnidentified in [#39](https://github.com/Unnidentified/pathp/pull/39)
+* feat: add refresh button to browser sheet by @Unnidentified in [#38](https://github.com/Unnidentified/pathp/pull/38)
+* fix: open Config window on app launch by @Unnidentified in [#36](https://github.com/Unnidentified/pathp/pull/36)
+* feat: rename Theme to Config with login item by @Unnidentified in [#35](https://github.com/Unnidentified/pathp/pull/35)
+* fix: shorten unauthorized device status by @Unnidentified in [#34](https://github.com/Unnidentified/pathp/pull/34)
+* chore: lowercase sha256sums filename by @Unnidentified in [#24](https://github.com/Unnidentified/pathp/pull/24)
+
+> Full Changelog: [2.2...2.3](https://github.com/Unnidentified/pathp/compare/2.2...2.3)
+
 ## 2.2
 
 #### app-specific:

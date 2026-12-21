@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="2.2"
+VERSION="2.3"
 PUBLISH=0
 [ "${1:-}" = "--publish" ] && PUBLISH=1
 

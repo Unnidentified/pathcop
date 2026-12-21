@@ -1,5 +1,5 @@
 cask "pathp" do
-  version "2.2"
+  version "2.3"
 
   on_arm do
     sha256 "3321f9c2b283ea9a8ec9df1fd55721787d81036c8e23fba696d266c20f15d719"
