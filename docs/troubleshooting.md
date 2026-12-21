@@ -73,7 +73,7 @@ Or extract Google's Platform Tools zip into `~/Downloads/platform-tools/`, so th
 
 ## adbpull says it is pull-only
 
-That message appears after swapping Origin and Destination, or typing paths by hand, when Origin holds a Mac path or Destination holds an Android path. adbpull only pulls from the phone to the Mac. Origin must be an absolute Android path, like `/storage/emulated/0/...`, and Destination must be a Mac or external drive folder. Swap them back, or fix the fields, and the message clears.
+That message appears when typing or pasting paths by hand so Origin holds a Mac path or Destination holds an Android path. adbpull only pulls from the phone to the Mac. Origin must be an absolute Android path, like `/storage/emulated/0/...`, and Destination must be a Mac or external drive folder. Fix the fields and the message clears.
 
 ## adbpull warns about NTFS-unfriendly filenames
 

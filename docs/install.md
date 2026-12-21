@@ -65,7 +65,7 @@ Closing a window only hides that window. The other tool keeps working, and an An
 
 Config is where the App icon setting (Auto, Dark or Light) and Start on login live. Opening pathp.app itself shows Config. Starting on login does not pop a window open, it just puts the icon in the menu bar.
 
-In the adbpull window, the two-arrow button next to Origin swaps the Origin and Destination fields, and the file browser has its own Refresh button. **Maintain folder-structure**, under Preserve timestamps, keeps the origin folder inside the destination when copying a folder. With it off, the folder contents are pulled into the destination without nesting.
+In the adbpull window, the file browser has its own Refresh button. **Maintain folder-structure**, under Preserve timestamps, keeps the origin folder inside the destination when copying a folder. With it off, the folder contents are pulled into the destination without nesting.
 
 ## Build from source
 
