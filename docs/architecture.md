@@ -112,9 +112,9 @@ Mount, unmount and rename events are observed through `NSWorkspace` notification
 
 ## How adbpull copies
 
-### Browsing, swapping, and the folder-structure option
+### Browsing and the folder-structure option
 
-The file browser sheet has its own Refresh button, which re-queries the device and reloads the listing in place. The two-arrow button next to the Origin label swaps the Origin and Destination field values and saves them. Because adbpull is pull-only, the swap is validated straight away: a Mac path in Origin or an Android path in Destination produces a clear status message instead of a confusing `adb` failure.
+The file browser sheet has its own Refresh button, which re-queries the device and reloads the listing in place. Because adbpull is pull-only, typing a Mac path in Origin or an Android path in Destination produces a clear status message instead of a confusing `adb` failure.
 
 **Maintain folder-structure**, the checkbox under Preserve timestamps, decides where a copied folder lands. Off, the default, pulls the folder contents into the destination without nesting, as described below. On, the origin folder itself is kept inside the destination, so copying `Music/newones` into `Desktop` produces `Desktop/newones` with its structure intact. Single files land directly in the destination either way. The hint text under the options changes to match, and the choice is persisted as `adbpull.maintainFolderStructure`.
 

@@ -715,7 +715,6 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     private var refreshButton: NSButton!
 
     private var originField: NSTextField!
-    private var swapButton: NSButton!
     private var browseButton: NSButton!
     private var destField: NSTextField!
     private var chooseButton: NSButton!
@@ -858,21 +857,8 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         let origTitle = NSTextField(labelWithString: "Origin (Android)")
         origTitle.font = .systemFont(ofSize: 11)
         origTitle.textColor = .secondaryLabelColor
-        origTitle.sizeToFit()
-        origTitle.frame = NSRect(x: 20, y: 350, width: origTitle.frame.width, height: 15)
+        origTitle.frame = NSRect(x: 20, y: 350, width: 300, height: 15)
         cv.addSubview(origTitle)
-
-        let swap = NSButton(frame: NSRect(x: origTitle.frame.maxX + 6, y: 348, width: 20, height: 18))
-        swap.bezelStyle = .rounded
-        swap.controlSize = .mini
-        swap.isBordered = true
-        swap.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: "Swap Origin and Destination")
-        swap.imagePosition = .imageOnly
-        swap.toolTip = "Swap Origin and Destination"
-        swap.target = self
-        swap.action = #selector(swapOriginAndDestination)
-        cv.addSubview(swap)
-        self.swapButton = swap
 
         let origField = NSTextField(frame: NSRect(x: 20, y: 320, width: 220, height: 22))
         origField.font = .systemFont(ofSize: 12)
@@ -1002,19 +988,6 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
         onWindowStateChanged?()
     }
 
-    @objc private func swapOriginAndDestination() {
-        guard !isRunning else { return }
-        let oldOrigin = originField.stringValue
-        originField.stringValue = destField.stringValue
-        destField.stringValue = oldOrigin
-        saveOptions()
-        if let err = CoreLogic.validatePullPaths(origin: originField.stringValue, destination: destField.stringValue) {
-            setStatus(err, isError: true)
-        } else {
-            setStatus(currentIdleHintText, isError: false)
-        }
-    }
-
     @objc private func maintainStructureChanged() {
         saveOptions()
         if !isRunning && (statusLabel.stringValue == flatHintText || statusLabel.stringValue == nestedHintText) {
@@ -1126,7 +1099,6 @@ final class AdbPullWindowController: NSObject, NSWindowDelegate, AppModule {
     private func updateControls() {
         let hasDevice = (adbPath != nil && selectedSerial != nil)
         originField.isEnabled = !isRunning
-        swapButton.isEnabled = !isRunning
         destField.isEnabled = !isRunning
         browseButton.isEnabled = !isRunning && hasDevice
         chooseButton.isEnabled = !isRunning
