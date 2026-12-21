@@ -46,7 +46,7 @@ These are the ones that protect users or keep the app working. Please do not rel
 
 **How changes land**
 
-- Follow [CONTRIBUTING.md](../CONTRIBUTING.md): short conventional commits, squash merge, no em dashes, en dashes or emoji anywhere.
+- Follow [CONTRIBUTING.md](../CONTRIBUTING.md): conventional commits with naturally varying title lengths, some short and some longer, as long as the ` (#N)` stays visible in GitHub lists, squash merge, no em dashes, en dashes or emoji anywhere.
 - For every release, bump `CFBundleShortVersionString`, `CFBundleVersion`, `release.sh` and `Casks/pathp.rb` together, and write the changelog entry in the release description template. See [releasing.md](releasing.md).
 - Keep the numbering and naming conventions: versions are plain dotted numbers with no `v` prefix in tags, titles, headings and filenames, `CFBundleVersion` is an integer that only goes up, and release asset filenames are lowercase, `sha256sums.txt` included, never `SHA256SUMS.txt`.
 

@@ -26,7 +26,7 @@ swiftc -sdk "$SDK" -o build/run-tests Sources/App/Modules/AdbPull/CoreLogic.swif
 - Branch from `main` using `type/short-description` where `type` is one of `feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test`.
 - Keep one concern per branch and PR.
 - Format commit messages and PR titles as `type: description` (lowercase, no scope, no trailing period, no `(#123)` suffix). GitHub appends the PR number on squash merge.
-- Keep PR titles short, roughly 45 characters or fewer before ` (#N)`, so GitHub does not clip the PR number.
+- Let commit and PR title lengths vary naturally with the change. Some short, some longer, more heterogeneous is fine and preferred over trimming or padding every title to the same length. The one hard limit is that the ` (#N)` GitHub appends on squash merge stays visible in the repository file list and commit list at a normal desktop width, so keep most titles in the 30 to 55 character range before ` (#N)` and only go a little past that when the description genuinely needs it.
 - Keep PR descriptions short and plain, a few lines. No section headers.
 - Do not use em dashes, en dashes, or emoji in commit messages, docs, comments, or UI strings (CI rejects them).
 - For visual changes, include before and after screenshots in the PR description.
