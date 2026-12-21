@@ -42,6 +42,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
     private var devices: [AdbDevice] = []
     private var selectedSerial: String?
     private var isRunning = false
+    private var isVerifying = false
     private let tracker = ProcessTracker()
 
     private let flatHintText = "Pushes folder contents without nesting (or a single file) into Android destination. Never deletes files on the device and warns before overwriting."
@@ -60,7 +61,10 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
     }
 
     var activeWorkQuitWarning: String? {
-        "Quitting now will cancel the active Android push. Any files already written will remain on the device."
+        if isVerifying {
+            return "Quitting now will stop SHA-256 verification. All pushed files are already on the device, just not verified."
+        }
+        return "Quitting now will cancel the active Android push. Any files already written will remain on the device."
     }
 
     func start() {}
@@ -82,6 +86,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
     func disableModule() {
         cancelActiveWork()
         isRunning = false
+        isVerifying = false
         devices = []
         selectedSerial = nil
         if let bar = progressBar {
@@ -270,10 +275,17 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
         if isRunning {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Push in progress"
-            alert.informativeText = "Quitting adbpush will cancel the active Android push. Any files already written will remain on the device."
-            alert.addButton(withTitle: "Cancel push and quit")
-            alert.addButton(withTitle: "Keep running")
+            if isVerifying {
+                alert.messageText = "Verification in progress"
+                alert.informativeText = "Quitting adbpush will stop SHA-256 verification. All pushed files are already on the device, just not verified."
+                alert.addButton(withTitle: "Stop verification and quit")
+                alert.addButton(withTitle: "Keep verifying")
+            } else {
+                alert.messageText = "Push in progress"
+                alert.informativeText = "Quitting adbpush will cancel the active Android push. Any files already written will remain on the device."
+                alert.addButton(withTitle: "Cancel push and quit")
+                alert.addButton(withTitle: "Keep running")
+            }
             alert.window.appearance = NSAppearance(named: .darkAqua)
             if alert.runModal() != .alertFirstButtonReturn {
                 return
@@ -281,6 +293,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
             tracker.cancelAll()
         }
         isRunning = false
+        isVerifying = false
         progressBar.stopAnimation(nil)
         progressBar.isHidden = true
         setStatus(currentIdleHintText, isError: false)
@@ -409,6 +422,19 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
         devicePopup.isEnabled = !isRunning
         pushButton.isEnabled = !isRunning && hasDevice
         cancelButton.isEnabled = isRunning
+        if isRunning && isVerifying {
+            pushButton.frame = NSRect(x: 20, y: 16, width: 68, height: 28)
+            cancelButton.title = "Stop verification"
+            cancelButton.frame = NSRect(x: 94, y: 16, width: 146, height: 28)
+            quitButton.title = "Quit"
+            quitButton.frame = NSRect(x: 246, y: 16, width: 74, height: 28)
+        } else {
+            pushButton.frame = NSRect(x: 20, y: 16, width: 88, height: 28)
+            cancelButton.title = "Cancel"
+            cancelButton.frame = NSRect(x: 114, y: 16, width: 72, height: 28)
+            quitButton.title = "Quit adbpush"
+            quitButton.frame = NSRect(x: 210, y: 16, width: 110, height: 28)
+        }
     }
 
     @objc private func chooseOrigin() {
@@ -525,6 +551,11 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
                     tracker: self.tracker
                 ) { progress in
                     DispatchQueue.main.async {
+                        let enteringVerify = (progress.phase == "Verifying" && !self.isVerifying)
+                        if enteringVerify {
+                            self.isVerifying = true
+                            self.updateControls()
+                        }
                         self.showProgress(fraction: progress.fraction)
                         self.setStatus(progress.detail, isError: false)
                     }
@@ -599,7 +630,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
     @objc private func cancelPush() {
         guard isRunning else { return }
         cancelButton.isEnabled = false
-        setStatus("Cancelling...", isError: false)
+        setStatus(isVerifying ? "Stopping verification..." : "Cancelling...", isError: false)
         tracker.cancelAll()
     }
 
@@ -629,6 +660,7 @@ final class AdbPushWindowController: NSObject, NSWindowDelegate, AppModule {
 
     private func finishPush(message: String, isError: Bool) {
         isRunning = false
+        isVerifying = false
         progressBar.stopAnimation(nil)
         progressBar.isHidden = true
         setStatus(message, isError: isError)

@@ -295,7 +295,18 @@ final class PushEngine {
             return .completed(pushSummary)
         }
 
-        onProgress(PushProgress(phase: "Verifying", fraction: nil, detail: "Verifying SHA-256 on Mac and device..."))
+        onProgress(PushProgress(
+            phase: "Verifying",
+            fraction: totalBytes > 0 ? 0.0 : nil,
+            detail: CoreLogic.formatPhoneVerifyStatus(
+                completedFiles: 0,
+                totalFiles: totalFiles,
+                completedBytes: 0,
+                totalBytes: totalBytes,
+                speedBytesPerSec: nil,
+                etaSeconds: nil
+            )
+        ))
         do {
             let report = try Verifier.verifyLocalToRemote(
                 adbPath: adbPath,
@@ -320,7 +331,7 @@ final class PushEngine {
 
             return .completed("\(pushSummary) \(report.summaryLine)")
         } catch AdbError.cancelled {
-            return .cancelled("Cancelled during SHA-256 verification. All \(writtenFiles.count) file(s) were written, none deleted.")
+            return .cancelled("Push completed (\(writtenFiles.count) \(fileWord)). Verification stopped; files are on the device but not verified.")
         } catch let err as AdbError {
             throw err
         } catch {

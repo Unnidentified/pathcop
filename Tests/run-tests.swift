@@ -149,6 +149,33 @@ func testShellQuoteAndFormatting() {
     )
     expect(singleVerify == "Verifying SHA-256\n512 B / 1.0 KB (12 KB/s)", "single verify status mismatch: \(singleVerify)")
     expect(CoreLogic.accessibleStatusText(pushStatus).contains("Pushing 803/1472 files, ") && !CoreLogic.accessibleStatusText(pushStatus).contains("\n"), "accessible status mismatch")
+
+    expect(CoreLogic.formatEta(seconds: 12) == "<1 min left", "eta <1 min mismatch")
+    expect(CoreLogic.formatEta(seconds: 17 * 60 + 10) == "~17 min left", "eta mins mismatch")
+    expect(CoreLogic.formatEta(seconds: 3600) == "~1 hr left", "eta exact hr mismatch")
+    expect(CoreLogic.formatEta(seconds: 3600 + 25 * 60) == "~1 hr 25 min left", "eta hr+min mismatch")
+
+    let phoneStart = CoreLogic.formatPhoneVerifyStatus(
+        completedFiles: 0,
+        totalFiles: 1472,
+        completedBytes: 0,
+        totalBytes: 35197257809,
+        speedBytesPerSec: nil,
+        etaSeconds: nil
+    )
+    expect(phoneStart.hasPrefix("Phone SHA-256: 0/1472 files\n0 B / "), "phone start status mismatch: \(phoneStart)")
+    expect(!phoneStart.contains("left"), "phone start should not include ETA: \(phoneStart)")
+
+    let phoneMid = CoreLogic.formatPhoneVerifyStatus(
+        completedFiles: 640,
+        totalFiles: 1472,
+        completedBytes: 15247133900,
+        totalBytes: 35197257809,
+        speedBytesPerSec: 18.4 * 1024 * 1024,
+        etaSeconds: 17 * 60
+    )
+    expect(phoneMid.hasPrefix("Phone SHA-256: 640/1472 files\n"), "phone mid line 1 mismatch: \(phoneMid)")
+    expect(phoneMid.hasSuffix("(18.4 MB/s, ~17 min left)"), "phone mid speed/eta mismatch: \(phoneMid)")
 }
 
 func testParseRemoteEntriesAndPathKind() {
