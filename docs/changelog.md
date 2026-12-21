@@ -1,21 +1,21 @@
 # Changelog
 
-All notable releases of `pathp` (formerly `pathcop`), newest first.
+What changed in each release of pathp (formerly pathcop), newest first.
+
+From 2.2 onwards, each entry is written in the release description template from [releasing.md](releasing.md): app-specific changes first, visual evidence in the middle when there is something to show, then the full repo-changes list and the compare link. That is deliberate. The entry here is the text that becomes the GitHub Release description, so the two never drift apart. Older entries keep the format they shipped with.
 
 ## 2.2
 
-Refactored the unified host app into isolated internal mini-app modules (`Pathcop`, `AdbPull`, `Theme`), moved the `App icon` control into its own `Theme` window, added per-window quit actions, polished the `adbpull` and `pathcop` layouts, and fixed the dark Dock icon rendering bug (`macOS 11.0+`, `arm64` and `x86_64`).
-
-Changes:
+#### app-specific:
 - Split the host app into isolated modules under `Sources/App/Modules/` (`Pathcop`, `AdbPull`, `Theme`) wired through `AppCoordinator` in `Sources/App/Core/` ([#15](https://github.com/Unnidentified/pathp/pull/15))
 - Added a dedicated `Theme` menu bar item and standalone window (`App icon`: `Auto` / `Dark` / `Light`), placed right above `Quit both` ([#15](https://github.com/Unnidentified/pathp/pull/15))
 - Replaced `Quit both` inside the `pathcop` window with `Quit pathcop` (disables only the Finder extension and closes the window) and added `Quit adbpull` inside the `adbpull` window (cancels/resets only `adbpull`), keeping `Quit both` in the menu bar ([#15](https://github.com/Unnidentified/pathp/pull/15))
 - Moved `Filenames keep extension` directly underneath and indented under `Copy Filename`, above `Start on login` ([#16](https://github.com/Unnidentified/pathp/pull/16))
 - Shortened `adbpull` no-device status text to strictly `No Android device connected` and tightened the spacing below the `Android transfer` heading ([#16](https://github.com/Unnidentified/pathp/pull/16))
+- Removed the parenthesized device serial from the single-device `Connected:` status line in `adbpull` ([#23](https://github.com/Unnidentified/pathp/pull/23))
 - Fixed macOS Dock dark-icon / force-dark-icons crushing the dark `#3D5462` Slate icon by bundling an explicit Light/Dark `Assets.car` icon set alongside `NSDockTile` rendering ([#17](https://github.com/Unnidentified/pathp/pull/17))
-- Unified all release changelogs into `docs/changelog.md` ([#18](https://github.com/Unnidentified/pathp/pull/18)) and updated the README header with the light / dark dual-icon layout ([#19](https://github.com/Unnidentified/pathp/pull/19), [#20](https://github.com/Unnidentified/pathp/pull/20))
 
-### Visual changes
+</br>
 
 | Menu bar | Standalone Theme window |
 | :---: | :---: |
@@ -25,7 +25,8 @@ Changes:
 | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.2/pathcop.png" width="440" alt="pathcop window with indented Filenames keep extension and Quit pathcop" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/2.2/adbpull.png" width="440" alt="adbpull window with tightened heading, clean no-device text, and Quit adbpull" /> |
 
-### What's Changed
+
+#### repo-changes:
 * refactor: split host app into modules by @Unnidentified in [#15](https://github.com/Unnidentified/pathp/pull/15)
 * fix: polish adbpull and pathcop layouts by @Unnidentified in [#16](https://github.com/Unnidentified/pathp/pull/16)
 * fix: preserve slate icon in dark dock by @Unnidentified in [#17](https://github.com/Unnidentified/pathp/pull/17)
@@ -33,8 +34,10 @@ Changes:
 * docs: update readme icons and arch docs by @Unnidentified in [#19](https://github.com/Unnidentified/pathp/pull/19)
 * docs: swap readme icons to light and dark by @Unnidentified in [#20](https://github.com/Unnidentified/pathp/pull/20)
 * chore: prepare v2.2 release and notes by @Unnidentified in [#21](https://github.com/Unnidentified/pathp/pull/21)
+* docs: link prs and resize v2.2 notes by @Unnidentified in [#22](https://github.com/Unnidentified/pathp/pull/22)
+* fix: hide device serial when connected by @Unnidentified in [#23](https://github.com/Unnidentified/pathp/pull/23)
 
-**Full Changelog**: [2.1...2.2](https://github.com/Unnidentified/pathp/compare/2.1...2.2)
+> Full Changelog: [2.1...2.2](https://github.com/Unnidentified/pathp/compare/2.1...2.2)
 
 ## 2.1
 

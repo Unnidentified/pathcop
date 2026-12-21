@@ -1,157 +1,152 @@
-# Architecture
+# How pathp is put together
 
-`pathp` ("path, paste": copy from a place, place in another) is a unified native macOS app (`com.gefaass.pathp`) with an embedded Finder Sync extension (`com.gefaass.pathp.ext`) and the bundled `adbpull` Android transfer window, compiled directly with `swiftc` and `clang` without an Xcode project or third-party dependencies.
+This is the technical tour: what the pieces are, how they talk to each other, and why some of the odd-looking choices were made. If you just want to use or install the app, [install.md](install.md) is the page you want. If you are about to change code, read [handoff.md](handoff.md) first for the short rules, then come back here for the detail.
 
-## Components
+In one sentence: pathp ("path, paste": copy from a place, place in another) is one native macOS app (`com.gefaass.pathp`) with three small modules inside it, plus a sandboxed Finder extension (`com.gefaass.pathp.ext`). It is compiled directly with `swiftc` and `clang`. There is no Xcode project and there are no third-party dependencies.
 
-| Path | Identifier | Role |
-|---|---|---|
-| `Sources/App/main.swift` | `com.gefaass.pathp` | Thin bootstrap wiring modules into `AppCoordinator` |
-| `Sources/App/Core/AppModule.swift` | `com.gefaass.pathp` | Minimal `AppModule` protocol and activation-policy helper |
-| `Sources/App/Core/AppCoordinator.swift` | `com.gefaass.pathp` | Owns menu bar (`adbpull`, `pathcop`, separator, `Config`, `Quit both`), main menu, window policy, and safe `Quit both` |
-| `Sources/App/Modules/Pathcop/PathcopModule.swift` | `com.gefaass.pathp` | Isolated `pathcop` settings window, `prefs.json` migration, and FinderSync start/stop (`Quit pathcop`) |
-| `Sources/App/Modules/AdbPull/AdbPullWindowController.swift` | `com.gefaass.pathp` | Isolated `adbpull` window, Finder-style expandable `NSOutlineView` browser sheet, and `Quit adbpull` |
-| `Sources/App/Modules/AdbPull/AdbClient.swift` | `com.gefaass.pathp` | Automatic `adb` lookup, cancellable process runner, device detection, remote listing and inventory queries |
-| `Sources/App/Modules/AdbPull/TransferEngine.swift` | `com.gefaass.pathp` | Preflight checks (existence, exact bytes, free space, NTFS scan), non-nesting folder and single-file `adb pull`, live progress poller |
-| `Sources/App/Modules/AdbPull/Verifier.swift` | `com.gefaass.pathp` | Parallel Android `sha256sum`, sequential single-stream local `CC_SHA256`, single-file and folder verification with NFC path comparison |
-| `Sources/App/Modules/AdbPull/CoreLogic.swift` | `com.gefaass.pathp` | Pure functions for device parsing, remote entry parsing, NTFS scanning, pull planning, manifest diffing, and formatting |
-| `Sources/App/Modules/Config/ConfigModule.swift` | `com.gefaass.pathp` | Standalone `Config` window (`App icon`: `Auto` / `Dark` / `Light`, `Start on login`), macOS theme observers, and `NSDockTile.contentView` rendering |
-| `Sources/Ext/FinderSync.swift` | `com.gefaass.pathp.ext` | Sandboxed `FIFinderSync` extension implementing the 4 context menu actions |
-| `Sources/Ext/main.m` | `pathext` | Calls `NSExtensionMain(argc, argv)` |
-| `Resources/AppIcon*.icns` & `Resources/Assets.car` | Icons | Dark default (`AppIcon.icns`, `AppIconDark.icns`), Light (`AppIconLight.icns`), and full-bleed Light/Dark/Tintable asset catalog (`Assets.car`) |
-| `Resources/MenuBarIcon*.png` | Icons | Native 1x/2x template menu bar glyph derived from the Bauhaus nested-square app icon |
-| `Resources/ext.entitlements` | Sandbox | App Sandbox + read-only user-selected files + `/` and `/Volumes/` exceptions |
-| `Tests/run-tests.swift` | Tests | Standalone offline Swift unit tests for `CoreLogic.swift` |
-| `Casks/pathp.rb`, `Casks/adbpull.rb`, `cask_renames.json` | Packaging | Embedded Homebrew tap casks and `pathcop` to `pathp` rename mapping |
-| `scripts/render-cask.sh` | Packaging | Renders or updates `Casks/pathp.rb` from `sha256sums.txt` |
-| `scripts/extract-changelog.py` | Release | Extracts the matching version section from `docs/changelog.md` |
-| `build.sh` | Build | Single host-arch local build targeting `macOS 11.0+` (`pathp.app`) |
-| `build-split.sh` | Build | Split `arm64` and `x86_64` builds targeting `macOS 11.0+` |
-| `release.sh` | Release | Version checks, style check, unit tests, split builds, DMG packaging, `sha256sums.txt`, optional publish |
+The three modules are pathcop, the Finder right-click actions; adbpull, the Android transfer window; and Config, the settings window with the App icon control and Start on login. Each has its own window, and none of them reaches into the others.
 
-## Process and window lifecycle
+## The pieces
 
-One host app process coordinates three isolated modules (`AdbPull`, `Pathcop`, `Config`) through `AppCoordinator` without modules referencing each other directly. The menu bar item (custom Bauhaus template glyph `MenuBarIcon*.png`) exposes `adbpull`, `pathcop`, separator, `Config`, and `Quit both`:
+| File | What it does |
+|---|---|
+| `Sources/App/main.swift` | Starts the app and wires the modules into `AppCoordinator`. |
+| `Sources/App/Core/AppModule.swift` | The small `AppModule` protocol every module follows, plus a helper for the activation policy. |
+| `Sources/App/Core/AppCoordinator.swift` | Owns the menu bar menu (`adbpull`, `pathcop`, separator, `Config`, `Quit both`), the main menu, window policy, and safe quitting. |
+| `Sources/App/Modules/Pathcop/PathcopModule.swift` | The pathcop settings window, preference migration, and starting and stopping the Finder extension (`Quit pathcop`). |
+| `Sources/App/Modules/AdbPull/AdbPullWindowController.swift` | The adbpull window, its Finder-style file browser sheet, and `Quit adbpull`. |
+| `Sources/App/Modules/AdbPull/AdbClient.swift` | Finds `adb`, runs it in a cancellable way, detects devices, and lists what is on the phone. |
+| `Sources/App/Modules/AdbPull/TransferEngine.swift` | Checks before copying (does the origin exist, how big is it, is there room, are the filenames NTFS-safe), then runs the pull without nesting folders. |
+| `Sources/App/Modules/AdbPull/Verifier.swift` | SHA-256 verification after a transfer: parallel on the phone, sequential on the destination. |
+| `Sources/App/Modules/AdbPull/CoreLogic.swift` | Pure functions with no side effects: parsing, NTFS scanning, pull planning, comparing manifests, formatting. This is the part the unit tests cover. |
+| `Sources/App/Modules/Config/ConfigModule.swift` | The Config window (App icon: Auto, Dark, Light, plus Start on login), appearance observers, and Dock icon rendering. |
+| `Sources/Ext/FinderSync.swift` | The sandboxed Finder extension that implements the four right-click actions. |
+| `Sources/Ext/main.m` | The extension entry point. It just calls `NSExtensionMain`. |
+| `Resources/AppIcon*.icns` and `Resources/Assets.car` | The dark and light app icons, with a full-bleed Light, Dark and Tintable asset catalog. Dark is the default. See [icons.md](icons.md). |
+| `Resources/MenuBarIcon.png` and `Resources/MenuBarIcon@2x.png` | The native menu bar glyph, a template image derived from the Bauhaus nested-square app icon. |
+| `Resources/ext.entitlements` | The extension sandbox: read-only user-selected files, plus `/` and `/Volumes/` so the menu works on external drives. |
+| `Tests/run-tests.swift` | Standalone offline unit tests for `CoreLogic.swift`. |
+| `Casks/pathp.rb`, `Casks/adbpull.rb`, `cask_renames.json` | The embedded Homebrew tap: both casks and the `pathcop` to `pathp` rename mapping, living in this repository. |
+| `scripts/render-cask.sh` | Renders `Casks/pathp.rb` from `sha256sums.txt`, or updates it in place with `--write`. |
+| `scripts/extract-changelog.py` | Lifts one version's section out of `docs/changelog.md` to become the release description. |
+| `build.sh` | Builds `pathp.app` for your own Mac's architecture, targeting macOS 11.0 or newer. |
+| `build-split.sh` | Builds both release bundles, `arm64` and `x86_64`, targeting macOS 11.0 or newer. |
+| `release.sh` | Checks versions match, runs the style check and tests, builds, packages the DMGs and `sha256sums.txt`, and can publish the release. |
 
-- Opening any module window switches activation policy to `.regular` and focuses only that window without disturbing the others.
-- Closing any window hides only that window. An active `adb` transfer continues running in the background if the `adbpull` window is closed, and reopening `adbpull` restores live progress.
-- Clicking **Quit pathcop** inside the `pathcop` window disables and stops only the `com.gefaass.pathp.ext` FinderSync extension and hides the `pathcop` window without quitting `adbpull` or the host process. Reopening `pathcop` from the menu bar re-enables the extension.
-- Clicking **Quit adbpull** inside the `adbpull` window cancels any active transfer (after confirmation if running), resets `adbpull` state, and hides only the `adbpull` window without affecting `pathcop` or the Finder extension.
-- When all windows are hidden, activation policy drops to `.accessory` (removes the Dock icon while keeping the menu bar item and active background work alive).
-- Selecting **Quit both** (or `Cmd+Q`) checks every module's `hasActiveWork`; if a transfer is active, a confirmation dialog warns before cancelling subprocesses cleanly. On explicit quit (outside logout/reboot), `PathcopModule` disables and stops `pathext`.
+## Windows, the menu bar, and quitting
 
-All `adb` subprocess execution lives strictly inside the unprivileged host app (`Sources/App/Modules/AdbPull/`). The sandboxed FinderSync extension (`Sources/Ext/`) never invokes `adb`.
+One app process runs all three modules, coordinated by `AppCoordinator`. The menu bar item is a native template glyph made from the app icon itself, the Bauhaus nested squares simplified to an 18 point template image with a 2x variant, so macOS tints it correctly in light and dark menu bars. If the bundled glyph ever fails to load, it falls back to the `doc.on.doc` SF Symbol. Its menu is `adbpull`, `pathcop`, a separator, `Config`, and `Quit both`.
 
-## Adaptive app icon
+Opening pathp.app itself, or reopening it with no window visible, shows the Config window, which is the `defaultLaunchModuleId` wired in `main.swift`. Launching as a login item is detected from the open-application Apple event and shows no window at all, just the menu bar item.
 
-`pathp.app` ships `AppIcon.icns` (dark default), `AppIconDark.icns`, `AppIconLight.icns`, and `Assets.car` (compiled with explicit Light and Dark `AppIcon` appearances targeting macOS 11.0+) in `Contents/Resources/` (see [icons.md](icons.md) for the full design study and archive).
+The lifecycle rules are simple, and they are what make the two tools feel independent:
 
-- The standalone `Config` window (`App icon`: `Auto`, `Dark`, `Light`, plus `Start on login`) persists `appIconMode` in `UserDefaults`, defaulting to `auto`.
-- In `auto` mode, `ConfigModule` observes `AppleInterfaceThemeChangedNotification`, `AppleIconAppearanceThemeChangedNotification`, and `NSApp.effectiveAppearance` KVO, checking both `AppleInterfaceStyle` and `AppleIconAppearanceTheme`.
-- At runtime, `ConfigModule` renders the active icon directly into `NSApp.dockTile.contentView` (in addition to `NSApp.applicationIconImage`) so macOS Dock force-dark-icons (`RegularDark`) preserves the exact `#3D5462` Slate icon instead of auto-darkening it to near-black.
+- Opening a module window brings only that window forward. The others are left alone.
+- Closing a window only hides it. An `adb` transfer already running keeps going in the background, and reopening adbpull shows its live progress again.
+- **Quit pathcop** disables and stops only the Finder extension and hides the pathcop window. adbpull and the app itself keep running. Reopening pathcop from the menu bar re-enables the extension.
+- **Quit adbpull** cancels any active transfer, after asking first if one is running, resets adbpull, and hides only its window. pathcop and the Finder extension are unaffected.
+- When every window is hidden, the app drops to accessory mode: no Dock icon, but the menu bar item and any background work stay alive.
+- **Quit both**, or `Cmd+Q`, checks whether any module has active work. If a transfer is running, it asks before cancelling anything. On an explicit quit, as opposed to logout or reboot, pathcop disables and stops the Finder extension.
 
-## Settings sharing and migration
+One boundary is absolute: all `adb` work runs in the host app, under `Sources/App/Modules/AdbPull/`. The sandboxed Finder extension never runs `adb`.
 
-Ad-hoc builds cannot use Apple App Groups, so the host app and Finder extension share a JSON file at:
+## The adaptive app icon
+
+pathp ships three icon files and an asset catalog in `Contents/Resources/`: `AppIcon.icns` and `AppIconDark.icns` for dark, `AppIconLight.icns` for light, and `Assets.car` with explicit Light and Dark appearances, targeting macOS 11.0 or newer. The design story and the full archive are in [icons.md](icons.md).
+
+How the switching works:
+
+- The Config window's App icon control (Auto, Dark, Light) is stored in `UserDefaults` as `appIconMode`, defaulting to `auto`. Start on login lives in the same window.
+- In Auto, `ConfigModule` watches for appearance changes through `AppleInterfaceThemeChangedNotification`, `AppleIconAppearanceThemeChangedNotification` and KVO on `NSApp.effectiveAppearance`, checking both `AppleInterfaceStyle` and `AppleIconAppearanceTheme`.
+- The active icon is rendered straight into `NSApp.dockTile.contentView`, as well as set as `NSApp.applicationIconImage`. That extra step matters: without it, macOS Dock force-dark-icons mode re-shades the slate `#3D5462` dark icon into near-black. Rendering into the Dock tile preserves the exact slate color.
+
+## Settings, and migrating old ones
+
+Ad-hoc signed builds cannot use Apple App Groups, so the app and the Finder extension share settings through a plain JSON file:
 
 ```text
 ~/Library/Application Support/pathp/prefs.json
 ```
 
-If that file is missing, both the host app and extension migrate/fall back from `~/Library/Application Support/pathcop/prefs.json` and then `~/Library/Application Support/CopyPath/prefs.json`. The extension reads the JSON fresh on every right-click, so toggling menu items takes effect immediately without IPC or relaunch.
+If that file does not exist yet, both sides fall back to the older locations, `~/Library/Application Support/pathcop/prefs.json` and then `~/Library/Application Support/CopyPath/prefs.json`, so preferences survive the rename to pathp. The extension reads the file fresh on every right-click, which is why toggling a checkbox applies immediately, with no restart and no inter-process messaging.
 
-Supported keys (all default to `true`):
+The keys, all defaulting to `true`, are `copyPath`, `copyTree`, `copyContents`, `copyFilename` and `filenameKeepExtension`.
 
-- `copyPath`
-- `copyTree`
-- `copyContents`
-- `copyFilename`
-- `filenameKeepExtension`
+adbpull keeps its own preferences in `UserDefaults` under `adbpull.*` keys: `originPath`, `destinationPath`, `preserveTimestamps`, `maintainFolderStructure`, `skipNomedia` and `verifySha256`. On first launch they migrate once from the legacy `com.gefaass.pathcop` domain if needed.
 
-`adbpull` stores its UI preferences in `UserDefaults` under namespaced `adbpull.*` keys (`originPath`, `destinationPath`, `preserveTimestamps`, `skipNomedia`, `verifySha256`), migrating once from the legacy `com.gefaass.pathcop` domain on first launch if needed.
+## The four Finder actions
 
-## Context menu actions
+The menu appears when you right-click selected items, a folder background, or a sidebar item. Selected items win over the folder underneath them, which matters on the Desktop and in empty folders.
 
-The menu appears in `.contextualMenuForItems`, `.contextualMenuForContainer` and `.contextualMenuForSidebar`. Selected items take priority over `targetedURL()` (empty folder background / Desktop).
+The menu icons are SF Symbols drawn centered on a shared 16x16 white canvas, with `isTemplate = false`. That keeps wide symbols like `textformat` aligned with the rest and readable whether the menu row is highlighted or not.
 
-Menu icons are rendered from SF Symbols centered on a shared 16x16 white canvas with `isTemplate = false`, so wide symbols like `textformat` align cleanly with the rest and stay readable across highlight states.
+**Copy Path** copies the full path, joining multiple selections with spaces. Paths containing spaces or quotes are wrapped in double quotes, with inner quotes escaped, so the result pastes cleanly into a shell.
 
-### Copy Path
+**Copy Filename** copies just the file name. If `filenameKeepExtension` is off, the extension is stripped, except for dotfiles, which are left intact. Multiple selections join with spaces.
 
-Joins target paths with spaces for multi-selection. Paths containing spaces, double quotes, or single quotes are wrapped in double quotes (with internal `"` escaped) so they paste cleanly into a shell.
+**Copy Contents** adapts to what you selected. A single text file copies as its raw text. A folder, or several items, copies as a markdown-fenced tree grouped under their longest common folder, with the language tag guessed from the filename, like `Dockerfile` or `Makefile`, or from the extension. Binary files are skipped, first by extension, then by checking the first 8192 bytes for a NUL byte. Text is decoded as UTF-8, then UTF-16, then Mac OS Roman.
 
-### Copy Filename
-
-Copies `lastPathComponent`, or strips the extension via `deletingPathExtension()` when `filenameKeepExtension` is `false` (leaving dotfiles intact when `stem` is empty). Multi-select joins with spaces.
-
-### Copy Contents
-
-Adaptive output:
-
-- Single non-directory file: copies raw file text.
-- Folder or multiple items: builds a markdown-fenced tree grouped under the longest common base directory. Language tags are inferred by filename (`Dockerfile`, `Makefile`) or extension.
-
-Binary filtering skips common binary extensions first, then reads up to 8192 bytes and rejects files containing a NUL byte (`0`). Text decoding tries UTF-8, then UTF-16, then Mac OS Roman.
-
-### Copy Tree
-
-Renders an ASCII/box-drawing tree for directories (directories first, then files, case-insensitive alphabetical) with modification and creation timestamps (`d MMM yyyy HH:mm`). Single files copy as filename plus date suffix. Hidden files are skipped.
+**Copy Tree** renders a folder as a box-drawing tree, folders first, then files, alphabetical ignoring case, with modification and creation dates in `d MMM yyyy HH:mm` format. A single file copies as its name plus a date suffix. Hidden files are skipped.
 
 ## Safety caps
 
+Right-clicking a huge folder should never hang Finder, so the extension caps its work:
+
 | Limit | Value | Where |
 |---|---|---|
-| Max tree entries | `5000` | `FinderSync.swift` (`maxTreeEntries`) |
-| Max tree depth | `8` | `FinderSync.swift` (`maxTreeDepth`) |
-| Max content files | `200` | `FinderSync.swift` (`maxContentFiles`) |
-| Max total content bytes | `1_000_000` | `FinderSync.swift` (`maxContentBytes`) |
-| Max chars per file in tree | `50_000` | `FinderSync.swift` (`clip`) |
+| Max tree entries | 5000 | `FinderSync.swift`, `maxTreeEntries` |
+| Max tree depth | 8 | `FinderSync.swift`, `maxTreeDepth` |
+| Max content files | 200 | `FinderSync.swift`, `maxContentFiles` |
+| Max total content bytes | 1,000,000 | `FinderSync.swift`, `maxContentBytes` |
+| Max characters per file in a tree | 50,000 | `FinderSync.swift`, `clip` |
 
-## External volumes and live updates
+## External drives
 
-Finder only invokes a `FIFinderSync` extension for paths under its registered `directoryURLs`. Registering `/` only covers the startup disk; external drives mounted under `/Volumes/` are separate filesystem roots.
+Finder only calls a Finder Sync extension for paths under the folders it registered. Registering `/` covers the startup disk, but external drives live under `/Volumes/` and are separate filesystem roots, so they need registering too.
 
-Putting a volume root directly into `directoryURLs` causes macOS Finder to replace that drive's sidebar icon with the app icon (`FB16171915`, confirmed on macOS 27.3 where both `template_*` sidebar chunks in `AppIcon.icns` and extension-level icon keys are ignored).
+The obvious approach, registering each drive root, has a nasty side effect: macOS replaces that drive's sidebar icon with the app icon. That is Apple bug `FB16171915`, confirmed on macOS 27.3, where both the sidebar chunks in `AppIcon.icns` and extension-level icon keys are ignored.
 
-To keep external drive icons native, `FinderSync` registers `/` synchronously and then scans every non-root mounted volume (skipping `/System/Volumes/*`) on a dedicated background `DispatchQueue` (`com.gefaass.pathp.volume-scan`). For each volume, it registers its top-level non-hidden, non-symlink subdirectories instead of the volume root itself. It subscribes to:
+So pathp registers `/` right away, then scans mounted volumes in the background, skipping `/System/Volumes/*`, and registers each volume's top-level visible folders instead of the root. Drive icons stay native. The trade-off is that loose files at a drive root do not get the menu, as noted in [limitations.md](limitations.md).
 
-- `NSWorkspace.didMountNotification`
-- `NSWorkspace.didUnmountNotification`
-- `NSWorkspace.didRenameVolumeNotification`
+Mount, unmount and rename events are observed through `NSWorkspace` notifications, and the menu itself triggers a throttled refresh, at most once every 5 seconds, so a newly created top-level folder or a missed mount event is picked up without slowing the right-click down.
 
-It also triggers an async throttled refresh (`refreshDirectoryURLsIfStale`, 5-second cooldown) from `menu(for:)` so newly created top-level folders or missed mount events are picked up without blocking the right-click menu.
+## How adbpull copies
 
-## Android transfer engine (`adbpull`)
+### Browsing, swapping, and the folder-structure option
 
-### Non-nesting pull planning
+The file browser sheet has its own Refresh button, which re-queries the device and reloads the listing in place. The two-arrow button next to the Origin label swaps the Origin and Destination field values and saves them. Because adbpull is pull-only, the swap is validated straight away: a Mac path in Origin or an Android path in Destination produces a clear status message instead of a confusing `adb` failure.
 
-Running `adb pull /src/Folder /dest/Folder` when `/dest/Folder` already exists can nest files into `/dest/Folder/Folder`. `TransferEngine` avoids this by planning pulls against the origin folder's children:
+**Maintain folder-structure**, the checkbox under Preserve timestamps, decides where a copied folder lands. Off, the default, pulls the folder contents into the destination without nesting, as described below. On, the origin folder itself is kept inside the destination, so copying `Music/newones` into `Desktop` produces `Desktop/newones` with its structure intact. Single files land directly in the destination either way. The hint text under the options changes to match, and the choice is persisted as `adbpull.maintainFolderStructure`.
 
-- Every planned item is pulled into its parent directory inside the destination (`dest/` or `dest/<subdir>/`), so `Origin/DataBackup` always lands at `Destination/DataBackup`.
-- When **Skip `.nomedia`** is enabled, directories with no `.nomedia` descendants stay whole-directory `adb pull` calls to preserve full USB 3 streaming throughput. Only directories containing a `.nomedia` file are split into clean child entries so `.nomedia` is never written to the destination.
-- Selecting a single file pulls it directly into `Destination/` and verifies only that file.
+### Planning the pull, without nesting
 
-### Preflight checks
+A naive `adb pull /src/Folder /dest/Folder` nests into `/dest/Folder/Folder` when the destination folder already exists. adbpull avoids that by planning the pull around the origin folder's children:
 
-Before copying starts, `TransferEngine.preflight` runs:
+- Each planned item is pulled into its parent folder inside the destination, so `Origin/DataBackup` always lands at `Destination/DataBackup`.
+- With **Skip `.nomedia`** on, folders with no `.nomedia` inside stay as single whole-folder pulls, which keeps full USB 3 throughput. Only folders that contain a `.nomedia` file are split into their clean children, so `.nomedia` never lands on the destination.
+- A single selected file is pulled straight into the destination folder, and only that file is verified.
 
-1. Remote path type check (`directory` or regular `file`) and exact byte inventory (`find . -type f -exec stat -c '%s %n' {} +`).
-2. Destination free space check via `URLResourceKey.volumeAvailableCapacityForImportantUsageKey` / `statfs`. Transfers abort cleanly before writing if free space is insufficient.
-3. NTFS filename scan across all relative paths, flagging `<>:"\|?*` plus trailing dots or spaces. If any are found, an alert lists examples and asks to Continue or Cancel without renaming anything.
+### Checks before copying
 
-### SHA-256 verification
+Before anything is copied, `TransferEngine.preflight` runs three checks:
 
-When **Verify SHA-256 after transfer** is checked, `Verifier` runs both sides concurrently on background queues:
+1. The remote path exists and is a folder or a regular file, and its exact size in bytes is inventoried.
+2. The destination has enough free space. If not, the transfer stops cleanly before writing anything.
+3. Every relative path is scanned for NTFS-unfriendly names: `<>:"\|?*`, trailing dots, trailing spaces. If any are found, an alert shows examples and asks whether to continue or cancel. Nothing is renamed either way.
 
-- **Android side**: `find . -type f [! -name '.nomedia'] -print0 | xargs -0 -n 1 -P 4 sha256sum | sort -k2` (or single-file `sha256sum`) uses parallel flash reads.
-- **Destination side**: single-threaded `CC_SHA256` with an 8 MB buffer reading sorted paths, keeping reads sequential so external spinning HDDs do not thrash.
-- Relative paths on both sides are normalized to Unicode NFC before diffing to avoid false mismatches between Android NFC and macOS NFD filenames. `.DS_Store` files on the destination are ignored.
+### Verifying with SHA-256
 
-## Host app bootstrap and login items
+With **Verify SHA-256 after transfer** on, both sides are hashed at the same time, on background queues:
 
-`Sources/App/main.swift` wires `NSApplication.shared.delegate` directly instead of using `@main` (without a Main nib, `@main` never invokes `applicationDidFinishLaunching`). A minimal `App` and `Edit` main menu is installed so `Cmd+Q` and `Cmd+C/V/X/A` work in both windows.
+- On the phone, `sha256sum` runs in parallel, four files at a time, because flash storage reads happily in parallel.
+- On the destination, hashing is single-threaded with an 8 MB buffer, reading files in sorted order. That keeps reads sequential, so an external spinning hard drive does not thrash. This is a deliberate rule, not an oversight.
+- Paths are normalized to Unicode NFC on both sides before comparing, so Android NFC names and macOS NFD names do not produce false mismatches. `.DS_Store` files on the destination are ignored.
 
-Login items are gated behind `#available(macOS 13.0, *)`:
+## Starting the app, and Start on login
 
-- macOS 13+: `SMAppService.mainApp.register()` / `unregister()` / `status`.
-- macOS 11 and 12: `LSSharedFileList` session login items.
+`Sources/App/main.swift` sets `NSApplication.shared.delegate` directly instead of using `@main`. Without a main nib file, `@main` never calls `applicationDidFinishLaunching`, so the manual wiring is what makes the app start at all. A minimal App and Edit main menu is installed so `Cmd+Q` and `Cmd+C`, `Cmd+V`, `Cmd+X` and `Cmd+A` work in both windows.
+
+Start on login uses the newest API each macOS version allows, gated behind `#available(macOS 13.0, *)`:
+
+- macOS 13 and newer: `SMAppService.mainApp` register, unregister and status.
+- macOS 11 and 12: the older `LSSharedFileList` session login items.

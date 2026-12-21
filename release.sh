@@ -114,7 +114,7 @@ git push origin "${VERSION}"
 echo "==> github release"
 notes_file=$(mktemp)
 if python3 scripts/extract-changelog.py "${VERSION}" > "${notes_file}" 2>/dev/null; then
-  if grep -q "What's Changed" "${notes_file}"; then
+  if grep -qE "What's Changed|repo-changes:" "${notes_file}"; then
     gh release create "${VERSION}" \
       "${ARM_DMG}" "${INTEL_DMG}" "${CHECKSUMS}" \
       --title "${VERSION}" --notes-file "${notes_file}"

@@ -1,26 +1,62 @@
-# Releasing
+# Releasing pathp
 
-## Versioning
+How a release is cut, and the exact shape every release description must follow. The description template is the one used by the 2.2 release. Keep using it, so releases stay easy to scan and compare.
 
-The version string must match in three checked places (plus `Casks/pathp.rb` hashes updated after packaging):
+## Before you start
+
+The version string lives in a few places, and `release.sh` refuses to build until the checked ones agree:
 
 1. `VERSION` in `release.sh`
-2. `CFBundleShortVersionString` (and bump `CFBundleVersion`) in `Sources/App/Info.plist`
-3. `CFBundleShortVersionString` (and bump `CFBundleVersion`) in `Sources/Ext/Info.plist`
-4. `version` in `Casks/pathp.rb` (and update SHA-256 hashes after packaging)
+2. `CFBundleShortVersionString` in `Sources/App/Info.plist`, with `CFBundleVersion` bumped too
+3. `CFBundleShortVersionString` in `Sources/Ext/Info.plist`, with `CFBundleVersion` bumped too
+4. `version` in `Casks/pathp.rb`, with its SHA-256 hashes updated after packaging
 
-Also add a `## <version>` section at the top of [docs/changelog.md](changelog.md) with short plain release notes.
+Then add the new version at the top of [changelog.md](changelog.md), written in the release description template below. That changelog section is what becomes the GitHub Release description, so write it as the description, not as a rough draft of one.
 
-## Branch and PR conventions
+## Numbering and naming conventions
 
-- Branch from `main` using `type/short-description` (for example `fix/volume-refresh`).
-- Use short conventional titles: `type: description`, lowercase, no scope, no trailing period, no `(#N)` suffix.
-- Keep titles roughly 45 characters or fewer so GitHub does not clip the PR number when squash merged (`subject (#N)`).
-- Keep PR descriptions short and plain with no section headers. Note what changed and what macOS version/arch you tested on.
-- Squash merge only, with head branches auto-deleted.
-- No em dashes, en dashes, or emoji anywhere in commits, docs, comments, or UI strings (`scripts/check-style.py` enforces this in CI).
+These are the conventions already used across the repo and its releases. Keep them consistent, in the docs as much as in the artifacts:
+
+- **Versions are plain dotted numbers, with no `v` prefix.** The tag, the release title, the changelog heading, the DMG names and the screenshot folder all use the same form: `2.2`, `pathp-2.2-arm64.dmg`, `assets/releases/2.2/`. Write `2.2`, not `v2.2`, in headings, titles and filenames.
+- **`CFBundleVersion` is a plain integer that only goes up.** It is the build number behind the version, currently `7` for 2.2. Bump it on every release, even when the version number itself barely moves.
+- **Release asset filenames are lowercase.** The checksum file is `sha256sums.txt`, always lowercase, never `SHA256SUMS.txt`. The DMGs follow the same rule: `pathp-<version>-arm64.dmg` and `pathp-<version>-intel.dmg`, and release screenshots are lowercase names like `menubar.png` and `pathcop.png`. The one historical exception is the 2.0 changelog entry, which keeps the uppercase name that release actually shipped with.
+- **Numbers in lists are written `1.`, `2.`, `3.`** in the docs, restarting at 1 for each separate list. Steps a person follows in order get numbers. Everything else gets bullets.
+- **Design and archive numbers keep their original names.** The icon designs `04 Slate Minimal` and `08 03 slate screen`, and folders like `assets/icons/pure_combos_12/`, keep the numbering from the exploration rounds so the archive stays traceable. See [icons.md](icons.md).
+
+## The release description template
+
+Every release description follows this shape, in this order:
+
+````markdown
+#### app-specific:
+- <user-visible change, in plain words> ([#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>))
+- <next user-visible change> ([#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>))
+
+</br>
+
+| <screenshot caption> | <screenshot caption> |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/<version>/<name>.png" width="440" alt="<what the screenshot shows>" /> | <img src="https://raw.githubusercontent.com/Unnidentified/pathp/main/assets/releases/<version>/<name>.png" width="440" alt="<what the screenshot shows>" /> |
+
+#### repo-changes:
+* <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>)
+* <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/pathp/pull/<PR>)
+
+> Full Changelog: [<previous>...<version>](https://github.com/Unnidentified/pathp/compare/<previous>...<version>)
+````
+
+How to fill it in:
+
+- **app-specific** is what a user of the app would notice: features, fixes and behavior changes, in plain words, each linked to its PR. Leave out pure repo housekeeping here.
+- **Visual evidence goes in the middle**, between app-specific and repo-changes, whenever a change is visual or a screenshot helps explain it. Put the screenshots in `assets/releases/<version>/` in this repo and link them with raw GitHub URLs, in a two-column table with a short caption over each image, as the 2.2 release does. Size images so the table stays readable, around width 212 for a menu bar shot and 440 to 480 for a window. If a release has nothing visual to show, drop the `</br>` and the table entirely rather than leaving an empty section.
+- **repo-changes** is the complete list of merged PRs in the release, docs and chore PRs included, in the `* <title> by @Unnidentified in [#<PR>](...)` format GitHub generates.
+- **Full Changelog** is the compare link from the previous version to this one, as a blockquote at the very end.
+
+Because the changelog section is written in this template, `scripts/extract-changelog.py` can lift it straight into the release. The publishing scripts check for the `repo-changes:` heading and, when it is there, use the notes as written instead of appending GitHub's generated notes on top.
 
 ## Checks before releasing
+
+Run these on a Mac before publishing:
 
 ```bash
 bash -n build.sh build-split.sh release.sh scripts/render-cask.sh
@@ -36,33 +72,47 @@ codesign -v --deep --strict pathp.app pathp-arm.app pathp-intel.app
 
 ## Publishing
 
-### Option 1: Local (`release.sh`)
+There are two ways to publish. Both produce the two DMGs, `sha256sums.txt`, and a GitHub Release whose description is the changelog section for that version.
+
+**Locally, with release.sh:**
 
 ```bash
-./release.sh            # check, test, build DMGs + sha256sums.txt, preview Homebrew cask
+./release.sh            # check, test, build DMGs + sha256sums.txt, preview the Homebrew cask
 ./release.sh --publish  # also tag, push, and create the GitHub Release
 ```
 
-### Option 2: Build workflow
+**On GitHub, with the Build workflow:**
 
 1. Merge the version bump to `main` first.
-2. Open **Actions > Build** on GitHub.
+2. Open **Actions > Build**.
 3. Tick `release` and run the workflow on `main`.
-4. It runs checks and tests, builds both DMGs and `sha256sums.txt` on `macos-latest`, uploads artifacts, and publishes the GitHub Release using the matching section in `docs/changelog.md` via `scripts/extract-changelog.py`.
+4. It runs the checks and tests, builds both DMGs and `sha256sums.txt` on `macos-latest`, uploads them as artifacts, and publishes the release using the changelog section.
+
+After publishing, open the release page and check the description against the template, screenshots included. Fix the description on the release if anything drifted, and fix [changelog.md](changelog.md) to match.
 
 ## Updating the embedded Homebrew cask
 
-`release.sh` updates `Casks/pathp.rb` in this repository directly from `sha256sums.txt`:
+The casks live in this repository, in `Casks/pathp.rb` and `Casks/adbpull.rb`. There is no separate tap repository anymore. `release.sh` updates `Casks/pathp.rb` directly from `sha256sums.txt` while packaging:
 
 ```bash
 ./scripts/render-cask.sh --write
 brew style Casks/pathp.rb
 ```
 
-Commit and push `Casks/pathp.rb` on a branch/PR after publishing the GitHub Release, then verify against the live release:
+Commit and push the updated `Casks/pathp.rb` on a branch and PR after publishing the GitHub Release, then verify it against the live release:
 
 ```bash
 brew tap Unnidentified/pathp https://github.com/Unnidentified/pathp.git
 brew update
 brew audit --cask Unnidentified/pathp/pathp
 ```
+
+## Branch and PR conventions
+
+- Branch from `main` using `type/short-description`, for example `fix/volume-refresh`.
+- Commit and PR titles are `type: description`: lowercase, no scope, no trailing period, no `(#123)` suffix. GitHub appends the PR number on squash merge.
+- Keep titles around 45 characters or fewer, so GitHub does not clip the blue PR number.
+- Keep PR descriptions short and plain, with no section headers. Say what changed and what macOS version and architecture you tested on, or say clearly what was not tested.
+- Squash merge only, with head branches auto-deleted.
+- No em dashes, en dashes or emoji anywhere in commits, docs, comments or interface text. `scripts/check-style.py` enforces this in CI.
+- For visual changes, include before and after screenshots in the PR description. Those same screenshots usually belong in the release description too.

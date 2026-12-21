@@ -1,19 +1,23 @@
 # Troubleshooting
 
-## macOS says `pathp` is damaged or cannot be opened
+Fixes for the problems people actually run into, roughly in the order they tend to appear: first launch, the Finder menu, then adbpull. If your problem is a known trade-off rather than a fault, it will be listed in [limitations.md](limitations.md).
 
-The DMG is ad-hoc signed without Apple notarization. Strip quarantine once:
+## macOS says pathp is damaged or cannot be opened
+
+The app is ad-hoc signed without Apple notarization, so macOS quarantines it on download. Strip the quarantine flag once:
 
 ```bash
 xattr -cr /Applications/pathp.app
 ```
 
-If macOS still blocks it, remove any old copy from `/Applications`, re-drag from the DMG (or reinstall via Homebrew), run `xattr -cr` again, and open it.
+If macOS still blocks it, delete the copy in `/Applications`, drag a fresh copy from the DMG (or reinstall with Homebrew), run `xattr -cr` again, and open it.
 
-## Right-click menu does not show up
+## The right-click menu does not show up
+
+Work through these in order:
 
 1. Open **System Settings > General > Login Items & Extensions > Finder Extensions** and confirm **pathp** is toggled on.
-2. Check extension registration from Terminal:
+2. Check that macOS has the extension registered:
    ```bash
    pluginkit -m -v -i com.gefaass.pathp.ext
    ```
@@ -25,52 +29,60 @@ If macOS still blocks it, remove any old copy from `/Applications`, re-drag from
    ```bash
    killall Finder
    ```
-4. Make sure only one copy of `pathp.app` exists on disk (remove build outputs, old `pathcop.app`, or duplicates from `Downloads`).
+4. Make sure there is only one copy of `pathp.app` on disk. Remove build outputs, an old `pathcop.app`, or duplicates sitting in `Downloads`, since Finder may register the wrong copy.
 
-## Menu does not appear on external drives or network shares
+## The menu does not appear on external drives or network shares
 
-Update to `2.1` (`pathp`) or newer. `Resources/ext.entitlements` includes `/Volumes/` and `FinderSync` registers mounted volumes live. Note that loose files at the root of an external drive do not show the menu because top-level subdirectories are registered instead of the drive root (see [limitations.md](limitations.md)).
+Update to 2.1 or newer, where external volumes are supported. Mounted drives are picked up live, with no relaunch needed.
+
+One exception is deliberate: loose files at the very root of an external drive do not get the menu, because registering the drive root would replace the drive's sidebar icon with the pathp icon. Files inside folders on the drive work fine. See [limitations.md](limitations.md) for the full explanation.
 
 ## Settings changes do not apply
 
-Check that `~/Library/Application Support/pathp/prefs.json` exists and is readable:
+pathcop settings live in a small JSON file. Check that it exists and is readable:
 
 ```bash
-cat ~/Library/Application Support/pathp/prefs.json
+cat "$HOME/Library/Application Support/pathp/prefs.json"
 ```
 
-The extension reads `prefs.json` on every right-click, so toggling a checkbox applies immediately without restarting `pathp` or Finder.
+The extension reads this file fresh on every right-click, so toggling a checkbox in the pathcop window applies immediately. There is no need to restart pathp or Finder.
 
-## `Start on login` checkbox unchecks itself
+## Start on login unchecks itself
 
-On macOS 13+, `SMAppService.mainApp.register()` can fail if the app is launched from a DMG or translocated path instead of `/Applications/pathp.app`. Drag it to `/Applications`, run `xattr -cr`, relaunch, and toggle again.
+On macOS 13 and newer, registering a login item can fail if the app was launched from a DMG or from a translocated path instead of `/Applications/pathp.app`. Drag pathp into `/Applications`, run `xattr -cr /Applications/pathp.app`, relaunch it, and toggle Start on login again in the Config window.
 
-## Copy Contents prints `(no readable text files found)`
+## Copy Contents prints "(no readable text files found)"
 
-All selected items were skipped by the binary extension filter, had a NUL byte in the first 8192 bytes, were hidden files inside a directory, or could not be read due to permissions.
+Everything you selected was skipped. That happens when files are filtered out as binary, contain a NUL byte in their first 8192 bytes, are hidden files inside a folder, or cannot be read because of permissions. Try selecting a plain text file directly to confirm Copy Contents itself is working.
 
-## `adbpull` says `adb not found`
+## adbpull says "adb not found"
 
-Install Android Platform Tools via Homebrew:
+adbpull does not bundle `adb`. Install Android Platform Tools with Homebrew:
 
 ```bash
 brew install --cask android-platform-tools
 ```
 
-Or extract Google's Platform Tools zip into `~/Downloads/platform-tools/` so `~/Downloads/platform-tools/adb` exists, then click **Refresh** in the `adbpull` window.
+Or extract Google's Platform Tools zip into `~/Downloads/platform-tools/`, so that `~/Downloads/platform-tools/adb` exists. Then click **Refresh** in the adbpull window.
 
-## `adbpull` says device is `unauthorized` or `offline`
+## adbpull says the device is unauthorized or offline
 
 1. Unlock the Android phone and accept the **Allow USB debugging** prompt.
-2. Make sure USB mode is active and the cable supports data (try replugging if it shows `offline`).
-3. Click **Refresh** in the `adbpull` window.
+2. Check the USB connection mode, and that the cable carries data, not just power. Replugging often clears an `offline` state.
+3. Click **Refresh** in the adbpull window.
 
-## `adbpull` warns about NTFS-unfriendly filenames
+## adbpull says it is pull-only
 
-Paths containing `<>:"\|?*` or ending with a dot or space (for example `mp3.`) are flagged before copying because Windows NTFS rejects them. `adbpull` never silently renames files; click **Continue** if your destination filesystem accepts them (APFS, ext4, or Tuxera NTFS on macOS), or **Cancel** to rename them on the phone first.
+That message appears after swapping Origin and Destination, or typing paths by hand, when Origin holds a Mac path or Destination holds an Android path. adbpull only pulls from the phone to the Mac. Origin must be an absolute Android path, like `/storage/emulated/0/...`, and Destination must be a Mac or external drive folder. Swap them back, or fix the fields, and the message clears.
 
-## SHA-256 verification reports missing, extra, or mismatched files
+## adbpull warns about NTFS-unfriendly filenames
 
-- **Mismatched**: a file was modified or corrupted during transfer. Re-run the transfer into an empty destination folder.
-- **Extra**: unrelated files were already inside the destination folder before pulling a directory. Pull into an empty folder for a clean verification manifest.
-- **Missing**: check whether the destination drive disconnected or ran out of space mid-transfer.
+Some Android filenames are fine on the phone but illegal on Windows NTFS: paths containing `<>:"\|?*`, or ending with a dot or a space, like `mp3.`. adbpull flags these before copying and never renames anything silently.
+
+Click **Continue** if your destination filesystem accepts those names, as APFS and ext4 do. Click **Cancel** if you would rather rename the files on the phone first.
+
+## SHA-256 verification reports missing, extra or mismatched files
+
+- **Mismatched:** a file changed or was corrupted during the transfer. Re-run the transfer into an empty destination folder.
+- **Extra:** unrelated files were already sitting in the destination folder before the pull. Pull into an empty folder for a clean verification.
+- **Missing:** check whether the destination drive disconnected or ran out of space partway through.
