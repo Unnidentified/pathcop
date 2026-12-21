@@ -111,7 +111,7 @@ brew audit --cask Unnidentified/pathp/pathp
 
 - Branch from `main` using `type/short-description`, for example `fix/volume-refresh`.
 - Commit and PR titles are `type: description`: lowercase, no scope, no trailing period, no `(#123)` suffix. GitHub appends the PR number on squash merge.
-- Keep titles around 45 characters or fewer, so GitHub does not clip the blue PR number.
+- Let title lengths vary naturally, some short and some longer, instead of trimming every title to the same length. Most land in the 30 to 55 character range, a little past that is fine when needed, as long as the blue ` (#N)` PR number stays visible in the repository file list and commit list at a normal desktop width.
 - Keep PR descriptions short and plain, with no section headers. Say what changed and what macOS version and architecture you tested on, or say clearly what was not tested.
 - Squash merge only, with head branches auto-deleted.
 - No em dashes, en dashes or emoji anywhere in commits, docs, comments or interface text. `scripts/check-style.py` enforces this in CI.
